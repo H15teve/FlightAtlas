@@ -254,6 +254,7 @@ def test_birthday_dedup_per_day_and_toggles(tmp_path):
     res_off = plan(_args(tmp_path, recs, "--birthday", "12-23", "--no-extra-events"))
     bday_events = [e for e in res_off["audit"]["events"] if "生日" in e["title"]]
     assert len(bday_events) == 1
+    assert bday_events[0]["title"].endswith("生日航班🎂")
     assert res_off["audit"]["stories"]["enabled"] is False
 
     res_nostories = plan(_args(tmp_path, recs, "--birthday", "12-23", "--no-stories"))

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from models import SHORT, CODE_FAMILY, GENERIC_FAMILY
-from video_fonts import face, make_label
+from video_fonts import EVENT_ICONS, face, make_label
 from video_reels import roll as draw_reel
 from video_plan import FPS, intro_timeline, FULL, LAND, ease, progress, route, segment_camera_base, segment_camera_state
 
@@ -801,60 +801,20 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
 
     @lru_cache(None)
     def badge(text, sign):
-        trailing = text.endswith(("👋", "🛫"))
-        lab = label(text[:-1] if trailing else text, 18, "#ffdc93", True)
-        w = lab.shape[1] + 147
+        trailing = text.rstrip("\ufe0f").endswith(tuple(EVENT_ICONS))
+        lab = label(text, 18, "#ffdc93", True)
+        w = lab.shape[1] + (75 if trailing else 147)
         img = Image.new("RGBA", (w + 24, 156))
         g = ImageDraw.Draw(img)
         g.rounded_rectangle(
             (9, 8, w + 12, 137), radius=63, fill=(6, 19, 36, 226), outline=(255, 219, 150, 195), width=3
         )
         img.alpha_composite(Image.fromarray(lab), (40 if trailing else 112, round(72 - lab.shape[0] / 2)))
-        # Draw the suffix separately so CJK fonts without emoji render it reliably.
-        if trailing:
-            icon = Image.new("RGBA", (120, 128))
-            g = ImageDraw.Draw(icon)
-        if text.endswith("🛫"):
-            g.polygon(
-                [
-                    (33, 73),
-                    (41, 69),
-                    (52, 74),
-                    (65, 66),
-                    (43, 50),
-                    (51, 46),
-                    (80, 58),
-                    (96, 49),
-                    (105, 49),
-                    (106, 54),
-                    (100, 60),
-                    (54, 85),
-                    (45, 85),
-                ],
-                fill="#ffd17e",
-            )
-            g.line((35, 100, 103, 100), fill="#fff0bf", width=5)
-        elif text.endswith("👋"):
-            for x, y in [(49, 58), (59, 47), (70, 42), (81, 48)]:
-                g.line((x, y, x + 8, 78), fill="#ffd17e", width=9)
-                g.ellipse((x - 4, y - 4, x + 4, y + 4), fill="#ffd17e")
-            g.ellipse((55, 66, 95, 105), fill="#ffd17e")
-            g.line((91, 87, 98, 63), fill="#ffd17e", width=10)
-            g.arc((31, 41, 62, 82), 125, 204, fill="#fff0bf", width=4)
-            g.arc((68, 28, 100, 62), 277, 347, fill="#fff0bf", width=4)
-        elif "生日" in text:
-            g.rounded_rectangle((44, 66, 95, 92), 5, fill="#ffd89b")
-            g.line((41, 98, 99, 98), fill="#ffdda8", width=4)
-            for x in (54, 70, 86):
-                g.line((x, 53, x, 66), fill="white", width=4)
-                g.ellipse((x - 3, 41, x + 3, 50), fill="#ffbd4e")
-        else:
+        if not trailing:
             g.polygon(
                 [(68, 36), (76, 62), (101, 72), (76, 81), (68, 109), (59, 81), (33, 72), (59, 62)],
                 fill="#ffcf76",
             )
-        if trailing:
-            img.alpha_composite(icon, (w - 125, 0))
         return np.ascontiguousarray(img)
 
     @lru_cache(None)
@@ -1111,19 +1071,24 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         key = (i, cue["trigger"], cue["title"])
         if key in placements:
             return placements[key]
-        f_ref = seg_tl[i]["start"] + cue["trigger"]
-        cam_ref, _ = camera_and_light(f_ref)
-        line, _ = project_route_line(paths[i], cam_ref)
-        t = min(progress(rows[i], cue["trigger"], events[i]), cue["ratio"] if cue["ratio"] is not None else 0.26)
-        x, y, _ = line[round(t * 150)]
-        side = 1 if line[40, 0] < 730 else -1
-        a = badge(cue["title"], side)
-        w = a.shape[1] / 3
-        left = min(1250 - w, max(25, x + 50 if side > 0 else x - 50 - w))
-        top = max(50, min(510, y - 93 - 9))
-        below = (top < 190 and left < 375) or any(
-            left - 45 < X < left + w + 45 and top - 54 < Y < top + 100 for X, Y, _ in line[[0, 150]]
-        )
+        # Choose once for the whole cue. The moving plane can bring the badge
+        # over the departure label after its first (transparent) frame.
+        side = None
+        for tick in (cue["trigger"], (cue["trigger"] + cue["end"]) // 2, cue["end"] - 1):
+            cam_ref, _ = camera_and_light(seg_tl[i]["start"] + tick)
+            line, _ = project_route_line(paths[i], cam_ref)
+            t = min(progress(rows[i], tick, events[i]), cue["ratio"] if cue["ratio"] is not None else 0.26)
+            x, y, _ = line[round(t * 150)]
+            if side is None:
+                side = 1 if line[40, 0] < 730 else -1
+            w = badge(cue["title"], side).shape[1] / 3
+            left = min(1250 - w, max(25, x + 50 if side > 0 else x - 50 - w))
+            top = max(50, min(510, y - 102))
+            below = (top < 190 and left < 375) or any(
+                left - 65 < X < left + w + 65 and top - 70 < Y < top + 128 for X, Y, _ in line[[0, 150]]
+            )
+            if below:
+                break
         placements[key] = (side, below)
         return side, below
 

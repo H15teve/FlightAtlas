@@ -703,7 +703,7 @@ def _schedule_segment_cues(i, r, birth, minutes, km, travel, *, takeoff_hold=10,
     if (i + 1) % 10 == 0:
         note.append(f"第 {i+1} 次飞行")
     if r["date"][5:] == birth:
-        note.append("生日航班" if note else "生日快乐")
+        note.append("生日航班🎂" if note else "生日快乐🎂")
     if note:
         crossings.append(("  ·  ".join(note), None))
     for prev, delta, step in [(minutes, r["minutes"], 6000), (km, r["km"], 100000)]:

@@ -77,6 +77,7 @@ def test_plan_without_graphics_or_network(tmp_path):
     assert data["top_routes"] == [(("PEK", "XMN"), 3)]
     assert data["resolution"] == (3840, 2160)
     assert {1, 2, 10}.issubset({e["segment"] for e in data["events"]})
+    assert any(e["title"] == "生日快乐🎂" for e in data["events"])
     assert data["calendar"]["flight_days"] == 10
     assert data["timeline"]["total_frames"] == data["frames"]
     assert list(a.output.iterdir()) == [a.output / "video-audit.json"]
@@ -1544,3 +1545,18 @@ def test_video_typefaces(tmp_path, monkeypatch):
         pixels = label(text, size, "#ffffff", 2)
         assert pixels.shape[2] == 4 and pixels[:, :, 3].max() > 200
     assert video_fonts.face("orbitron", 90).getlength("0") < 1.14 * 0.94 * 90 / 1.12
+
+@pytest.mark.parametrize("size", [17, 18])
+def test_event_icons_render_without_emoji_font(size):
+    from video_fonts import ASSETS, make_label
+
+    # Use a Latin-only font so a missing glyph cannot pass as an icon.
+    label = make_label((str(ASSETS / "spacegrotesk.ttf"),) * 3, 2026)
+    icons = []
+    for suffix in ("👋", "🛫", "🎂"):
+        image = label("ABC" + suffix, size, "white", True)
+        assert np.array_equal(image, label("ABC" + suffix + "\ufe0f", size, "white", True))
+        icon = image[:, -size * 3 - 12:-12].astype(int)
+        assert np.count_nonzero((icon[..., 0] - icon[..., 2] > 50) & (icon[..., 3] > 200)) > 100
+        icons.append(icon.tobytes())
+    assert len(set(icons)) == 3

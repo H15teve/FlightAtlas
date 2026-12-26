@@ -32,6 +32,43 @@ def face(name, size, weight=700):
     return ft
 
 
+# Event symbols are part of the artwork. System CJK fonts often lack these glyphs.
+EVENT_ICONS = "👋🛫🎂"
+
+
+@lru_cache(None)
+def event_icon(symbol, size):
+    icon = Image.new("RGBA", (100, 100))
+    g = ImageDraw.Draw(icon)
+    gold, cream = "#ffd17e", "#fff0bf"
+    if symbol == "👋":
+        for x, y in [(23, 37), (34, 23), (47, 17), (60, 23)]:
+            g.line((x, y, x + 10, 57), fill=gold, width=11)
+            g.ellipse((x - 5, y - 5, x + 5, y + 5), fill=gold)
+        g.ellipse((29, 45, 77, 91), fill=gold)
+        g.line((70, 69, 83, 41), fill=gold, width=12)
+        g.ellipse((77, 35, 89, 47), fill=gold)
+        g.arc((6, 40, 41, 82), 120, 195, fill=cream, width=5)
+        g.arc((49, 5, 88, 40), 275, 345, fill=cream, width=5)
+    elif symbol == "🛫":
+        g.polygon([(6,43),(16,38),(29,44),(45,34),(18,15),(28,10),(63,24),
+                   (82,13),(93,13),(94,20),(86,27),(31,57),(20,57)], fill=gold)
+        g.line((8, 79, 92, 79), fill=cream, width=6)
+    elif symbol == "🎂":
+        for x in (27, 50, 73):
+            g.line((x, 29, x, 49), fill=cream, width=7)
+            g.ellipse((x - 6, 8, x + 6, 23), fill="#ffb339")
+        g.rounded_rectangle((11, 43, 89, 81), 7, fill=gold)
+        g.rounded_rectangle((11, 42, 89, 56), 6, fill=cream)
+        for x in (22, 50, 78):
+            g.ellipse((x - 7, 47, x + 7, 62), fill=cream)
+        g.line((12, 70, 88, 70), fill="#ce7043", width=5)
+        g.line((5, 90, 95, 90), fill=cream, width=6)
+    else:
+        raise ValueError(symbol)
+    return icon.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def make_label(fonts, year):
     @lru_cache(128)
     def local_face(index, size):
@@ -62,7 +99,13 @@ def make_label(fonts, year):
         sz = n * 6
         chunks = []
         x = 0
-        for part in re.findall(r"[A-Za-z0-9.,/ +-]+|[^A-Za-z0-9.,/ +-]+", s or " "):
+        for part in re.findall(rf"[{EVENT_ICONS}]\ufe0f?|[A-Za-z0-9.,/ +-]+|[^{EVENT_ICONS}A-Za-z0-9.,/ +-]+", s or " "):
+            if part[0] in EVENT_ICONS:
+                # Align the icon with the visible CJK glyphs on the same baseline.
+                left = round(x + sz * 0.12)
+                chunks.append((left, part[0], None, (0, -round(sz * 0.87), sz, round(sz * 0.13))))
+                x = left + sz
+                continue
             name = fam
             if fam in ("orbitron", "jetbrainsmono", "spacegrotesk") and not re.match(
                 "[a-zA-Z0-9.,/ +-]", part
@@ -85,7 +128,11 @@ def make_label(fonts, year):
         fg = Image.new("RGBA", (round(r - l) + pad * 2, bot - t + (54 if shadow else 36)))
         d = ImageDraw.Draw(fg)
         for x, p, ft, bb in chunks:
-            d.text((x + pad - l, (20 if shadow else 18) - t), p, c, ft, anchor="ls")
+            pos = (x + pad - l, (20 if shadow else 18) - t)
+            if ft is None:
+                fg.alpha_composite(event_icon(p, bb[2]), (round(pos[0]), pos[1] + bb[1]))
+            else:
+                d.text(pos, p, c, ft, anchor="ls")
         if shadow:
             sh = Image.new("RGBA", fg.size, (3, 9, 18, 0))
             alpha = Image.new("L", fg.size)

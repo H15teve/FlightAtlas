@@ -971,7 +971,7 @@ def _collect_core_and_egg_events(rows, birth, optional_cues, *, enable_extra_eve
                     "core",
                     i,
                     rows,
-                    "生日快乐",
+                    "生日快乐🎂",
                     suggested_frames=SHORT_STORY_DEFAULT_FRAMES,
                     display_mode="badge",
                 )
@@ -1311,11 +1311,11 @@ def select_plan_events(
         # Combine core note (annual_first / every_10 / birthday) cleanly without duplicates
         if first_items and bday_items:
             merged = dict(first_items[0])
-            merged["title"] = f"{first_items[0]['title']}  ·  生日航班"
+            merged["title"] = f"{first_items[0]['title']}  ·  生日航班🎂"
             kept.append(merged)
         elif every10_items and bday_items and not (has_story or has_egg_priority or farewell_items or other_core):
             merged = dict(every10_items[0])
-            merged["title"] = f"{every10_items[0]['title']}  ·  生日航班"
+            merged["title"] = f"{every10_items[0]['title']}  ·  生日航班🎂"
             kept.append(merged)
         else:
             if first_items:
