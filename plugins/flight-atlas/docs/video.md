@@ -52,7 +52,7 @@ python scripts/generate_video.py --history private/flight-history.json --config 
 | `--input` 或 `--history` | 指向完整 CSV、插件支持的工作簿或 flight-history.json。按 [导入字段](../skills/flight-report/references/input-and-options.md) 处理，复用 column_map、机场别名、共享航班核验和机体补充资料。 |
 | `--year` | 必填，按起飞机场当地日期筛选，再按 UTC 顺序播放。缺少完整日期或起飞时刻时需补全。 |
 | `--dark-mode` | 暗黑模式将白昼日照降至 55%。普通模式保留 100%。日照调整从晨昏线向白昼一侧逐渐生效，夜面、城市灯光、星空和航迹不受影响。 |
-| `--globe-brightness` | 设置白昼日照比例，范围为 0 至 1，包含两端。可单独使用，也可覆盖暗黑模式的默认值。例如 `--dark-mode --globe-brightness 0.7` 保留 70% 日照。实际比例记录在 `video-audit.json` 的 `globe_brightness` 字段。 |
+| `--globe-brightness` | 设置白昼日照比例，范围为 0 至 1，包含两端。可单独使用，也可覆盖暗黑模式的默认值。例如 `--dark-mode --globe-brightness 0.7` 保留 70% 日照。实际比例记录在 `video-audit.json` 的 `globe_brightness` 字段。开场调色在首段回放前淡出。全景与跟随镜头使用同一套光照，跟随强度不改变地表颜色、日照强度或夜间灯光。 |
 | `--camera` | 默认 auto。按所选里程来源计算每段距离。低于 800 公里使用全景，800 公里起轻微跟随，1,500 公里起加大跟随幅度，1,500 至 3,000 公里的航班收窄起降和巡航之间的缩放幅度，达到 3,000 公里后完整跟随。镜头起降拉近、巡航拉远，缩放幅度随里程连续增加。时间紧张时优先保留长航段飞行时间。overview 固定使用全景，follow 对所有航段使用完整跟随。 |
 | `--city-labels` / `--no-city-labels` | 默认只在跟随镜头显示沿途中文城市名。可显式开启全景标注或完全关闭沿途标注。起降机场保持原有标签。浅色小圆点标出城市点位，中文名紧随其下，起降机场使用金色光点。城市按地理点位投影，根据地图比例、遮挡与可用空间筛选，不计入行程统计。 |
 | `--orientation` | landscape（默认横屏）或 portrait（竖屏）。竖屏的 720p、1080p、4K 分别为 720×1280、1080×1920、2160×3840。横竖屏共用时间轴，分别使用独立输出目录。 |

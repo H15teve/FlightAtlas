@@ -51,7 +51,7 @@ cbuffer CamCB : register(b0) {
     float4 c0; // cx, cy, r, right.x
     float4 c1; // right.y, right.z, up.x, up.y
     float4 c2; // up.z, front.x, front.y, front.z
-    float4 c3; // light.x, light.y, light.z, follow grade
+    float4 c3; // light.x, light.y, light.z, reserved
     float4 c4; // x: Pacific opening fade, y: daylight reduction
 };
 
@@ -124,7 +124,7 @@ uint3 shadePixel(uint i, uint j) {
         if (q * r > -22.0f * thickness) {
             float radius = sqrt(1.0f - q);
             float d = r * (radius - 1.0f) / thickness;
-            air = max((0.24 - .12*c4.x) * c3.w, illumination((x * sx + y * sy) / radius)) * (0.78f * exp(-d) + 0.22f * exp(-0.42f * d));
+            air = max((0.24 - .12*c4.x) * c4.x, illumination((x * sx + y * sy) / radius)) * (0.78f * exp(-d) + 0.22f * exp(-0.42f * d));
         }
         // The sky is fixed in screen coordinates. Only the rim changes after the intro.
         float3 rim = lerp(float3(65,118,181),float3(94,149,209),c4.x);
@@ -154,8 +154,8 @@ uint3 shadePixel(uint i, uint j) {
     daylight *= (1.0f - dusk * float3(0.24f, 0.10f, 0.0f));
     float3 nightC = nightSample * lights;
     float lum = dot(daylight, float3(0.22, 0.70, 0.08));
-    daylight = lerp(daylight, lum * float3(0.72, 0.90, 1.08), 0.38 * c3.w) * (1.0 - 0.24 * c3.w);
-    nightC *= 1.0 + 0.16 * c3.w;
+    daylight = lerp(daylight, lum * float3(0.72, 0.90, 1.08), 0.38 * c4.x) * (1.0 - 0.24 * c4.x);
+    nightC *= 1.0 + 0.16 * c4.x;
     daylight *= lerp(float3(1,1,1),float3(.68,.90,.82),c4.x);
     // Fade in above the horizon only. Preserve diffuse twilight on the night side.
     daylight *= 1.0f - c4.y * smooth01(mu / 0.24f);
@@ -165,7 +165,7 @@ uint3 shadePixel(uint i, uint j) {
     rgb *= lerp(float3(1,1,1),float3(.48,.52,.57),introDim);
     float fog = pow(max(0.0f, 1.0f - z), 4.0f);
     float edge = exp(-q * r / (3.5f * thickness));
-    float scatter = max((0.24 - .12*c4.x) * c3.w, illumination(mu));
+    float scatter = max((0.24 - .12*c4.x) * c4.x, illumination(mu));
     float haze = scatter * (0.61f * fog + 0.39f * edge);
     float surface = (0.78f - 0.50f * fog) * (1.0f - edge);
 
@@ -408,7 +408,7 @@ EXPORT int gpu_render(unsigned char* out, const double* cam) {
     if (FAILED(g_gpu.ctx->Map(g_gpu.cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return 0;
     float* cbData = reinterpret_cast<float*>(mapped.pData);
     for (int i = 0; i < 15; ++i) cbData[i] = float(cam[i]);
-    cbData[15] = float(cam[15]);
+    cbData[15] = 0.f;
     cbData[16] = float(cam[16]);
     cbData[17] = float(cam[17]);
     g_gpu.ctx->Unmap(g_gpu.cb, 0);
@@ -456,7 +456,7 @@ static float skyLayer(float x,float y,float spacing,float gain,float chance){
 
 // Native landscape or portrait RGB output. Python keeps the two contiguous image buffers alive.
 EXPORT void render(unsigned char*out,double*cam,const unsigned char*day,const unsigned char*tex){
- float cx=cam[0],cy=cam[1],r=cam[2],grade=cam[15],opening=cam[16];
+ float cx=cam[0],cy=cam[1],r=cam[2],opening=cam[16];
  // Project the same solar vector used for terrain into the camera plane.
  auto proj=[&](int k){return float(cam[k]*cam[12]+cam[k+1]*cam[13]+cam[k+2]*cam[14]);};
  const float sx=proj(3),sy=proj(6);
@@ -476,7 +476,7 @@ EXPORT void render(unsigned char*out,double*cam,const unsigned char*day,const un
  float air=0;
  if(q*r>-22*thickness){
   float radius=sqrtf(1-q),d=r*(radius-1)/thickness;
-  air=max((.24f-.12f*opening)*grade,illumination((x*sx+y*sy)/radius))*(.78f*expf(-d)+.22f*expf(-.42f*d));
+  air=max((.24f-.12f*opening)*opening,illumination((x*sx+y*sy)/radius))*(.78f*expf(-d)+.22f*expf(-.42f*d));
  }
  float fi=i/3.f,fj=j/3.f;
  float v=skyLayer(fi,fj,10,.67f,.43f)+skyLayer(fi+31,fj+31,23,1.02f,.54f)+skyLayer(fi+101,fj+101,54,1.56f,.48f);
@@ -514,17 +514,17 @@ EXPORT void render(unsigned char*out,double*cam,const unsigned char*day,const un
  float lum=.22f*dayRGB[0]+.70f*dayRGB[1]+.08f*dayRGB[2];
  for(int c=0;c<3;c++){
  float target=lum*(c==0?.72f:c==1?.90f:1.08f);
- float daylight=(dayRGB[c]+(target-dayRGB[c])*.38f*grade)*(1.f-.24f*grade);
+ float daylight=(dayRGB[c]+(target-dayRGB[c])*.38f*opening)*(1.f-.24f*opening);
  constexpr float tint[]={.32f,.10f,.18f};
  daylight*=1-opening*tint[c];
  daylight*=exposure;
- float night=rgb[c]*lights*(1.f+.16f*grade);
+ float night=rgb[c]*lights*(1.f+.16f*opening);
  rgb[c]=sqrtf(night*night+daylight*daylight);}
  // Blend the grazing surface into the same atmospheric edge color as outside.
  float dim=opening*(1-smooth((mu+.2f)/.58f));
  rgb[0]*=1-.52f*dim;rgb[1]*=1-.48f*dim;rgb[2]*=1-.43f*dim;
  float edge=expf(-q*r/(3.5f*thickness));
- float scatter=max((.24f-.12f*opening)*grade,illumination(mu));
+ float scatter=max((.24f-.12f*opening)*opening,illumination(mu));
  float haze=scatter*(.61f*fog+.39f*edge);
  float surface=(.78f-.50f*fog)*(1-edge);
  dest[0]=min(255.f,shade*(6-2*dim+rgb[0]*surface+65*haze));

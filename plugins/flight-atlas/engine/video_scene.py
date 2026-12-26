@@ -1655,23 +1655,10 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         cy = y + R * dot(base_pt, up)
         cx -= R * dot(base_pt, right)
         globe_bounds = (cx, cy, R)
-        # Blend the daylight grade during camera transitions.
-        def follow_weight(idx):
-            return rows[idx].get("follow_strength", float(rows[idx].get("camera") == "follow"))
-
-        grade = follow_weight(i)
-        for tr in trans_tl:
-            if tr["blend_start"] <= f < tr["blend_end"]:
-                to = tr["to_segment"] - 1
-                u = ease((f - tr["blend_start"]) / max(1, tr["blend_end"] - tr["blend_start"]))
-                grade = mix(follow_weight(to - 1), follow_weight(to), u)
-                break
+        # Keep slot 15 reserved. Only the intro has a separate color treatment.
         opening = 1 - ease((f - intro_end + 54) / 54)
-        grade = mix(grade, 1.0, opening)
-        aw_start, aw_end = outro_tl["awards_cam"]
-        grade *= 1 - ease((f - aw_start) / max(1, aw_end - aw_start))
         cam_arr = (ct.c_double * 18)(
-            cx, cy, R, *right, *up, *front, *light_vec, grade, opening, 1.0 - audit.get("globe_brightness", 1.0)
+            cx, cy, R, *right, *up, *front, *light_vec, 0.0, opening, 1.0 - audit.get("globe_brightness", 1.0)
         )
         if use_gpu:
             if not lib.gpu_render(buf, cam_arr):

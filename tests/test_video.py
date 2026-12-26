@@ -1147,6 +1147,38 @@ def test_daylight_settings(tmp_path, options, expected):
     assert plan(args(tmp_path, *options))["audit"]["globe_brightness"] == expected
 
 
+@pytest.mark.parametrize("camera", ["overview", "auto", "follow"])
+def test_camera_never_grades_globe_during_replay(tmp_path, camera):
+    from types import SimpleNamespace
+    from generate_video import font_paths
+    from video_scene import make_scene
+
+    class RenderCaptured(Exception):
+        pass
+
+    class Capture:
+        def __call__(self, buf, cam, *textures):
+            self.settings = tuple(cam[15:18])
+            raise RenderCaptured
+
+    capture = Capture()
+    records = [
+        record(date="2026-01-01", departure="HKG", arrival="LHR", distance=9640, minutes=780),
+        record(date="2026-01-03", departure="LHR", arrival="CDG", distance=344, minutes=70),
+    ]
+    result = plan(history(tmp_path, records, "--year", "2026", "--camera", camera, "--dark-mode"))
+    scene = make_scene(result, SimpleNamespace(path=Capture(), paste=Capture(), render=capture),
+                       [], font_paths(args(tmp_path)), {})
+    tl = result["timeline"]
+    tr = tl["transitions"][0]
+    frames = [s["start"] + 5 for s in tl["segments"]]
+    frames += [(tr["blend_start"] + tr["blend_end"]) // 2, tl["outro"]["start"]]
+    for f in [0, *frames]:
+        with pytest.raises(RenderCaptured):
+            scene(f)
+        assert capture.settings == pytest.approx((0, int(f == 0), 0.45))
+
+
 @pytest.mark.parametrize("value", ["-0.1", "1.01", "nan", "inf"])
 def test_invalid_daylight(tmp_path, value):
     with pytest.raises(ValueError, match="globe-brightness"):
@@ -1206,6 +1238,10 @@ def test_portrait_native_clipping(tmp_path):
         night[:3376, 13498:, 0] = 40
         lib.render(canvas.ctypes.data, cam, day.ctypes.data, night.ctypes.data)
         normal = canvas[1920].copy()
+        # The former follow-strength slot must not affect either hemisphere.
+        cam[15] = 1
+        lib.render(canvas.ctypes.data, cam, day.ctypes.data, night.ctypes.data)
+        assert np.array_equal(normal, canvas[1920])
         cam[17] = 0.45
         lib.render(canvas.ctypes.data, cam, day.ctypes.data, night.ctypes.data)
         assert np.array_equal(normal[:1081], canvas[1920, :1081])
