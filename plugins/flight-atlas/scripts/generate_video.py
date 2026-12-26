@@ -51,6 +51,9 @@ def parser():
     logo_group = p.add_mutually_exclusive_group()
     logo_group.add_argument("--no-logos", action="store_true")
     logo_group.add_argument("--logo-dir", type=Path, help="明确指定仅用于本地视频的透明标志目录，使用两位代码命名的 PNG 或 SVG")
+    p.add_argument("--award-logo", type=Path, help="仅用于年度最常乘坐航司的透明长版 PNG 或 SVG")
+    p.add_argument("--aircraft-photo", action="append", default=[], metavar="ICAO=PATH",
+                   help="年度机型照片，例如 B738=plane.png，可重复指定。建议使用透明 PNG")
     ap_photo_group = p.add_mutually_exclusive_group()
     ap_photo_group.add_argument("--airport-photo", type=Path, default=None, help="明确指定仅用于本地视频的机场实景照片（JPG/PNG/WebP），自动居中裁切为圆角卡片")
     ap_photo_group.add_argument("--no-airport-photo", action="store_true", help="不显示机场照片，强制使用三字码徽章")
@@ -125,6 +128,95 @@ def font_paths(args):
     return regular, bold, str(args.iata_font or ASSETS / "spacegrotesk.ttf")
 
 
+def read_logo(file, airline):
+    from PIL import Image
+
+    if file.suffix.lower() == ".svg":
+        js = "require('sharp')(process.argv[1],{density:240}).resize(900,450,{fit:'inside'}).png().toBuffer().then(b=>process.stdout.write(b))"
+        file = io.BytesIO(subprocess.check_output(["node", "-e", js, str(file)], cwd=ROOT))
+    with Image.open(file) as src:
+        im = src.convert("RGBA")
+    box = im.getchannel("A").getbbox()
+    if not box:
+        raise ValueError(f"{airline} 标志完全透明")
+    return im.crop(box)
+
+
+def award_wordmark(path, airline):
+    import numpy as np
+    from PIL import Image, ImageFilter
+
+    if path.suffix.lower() not in (".png", ".svg"):
+        raise ValueError("长版航司标志应使用透明 PNG 或 SVG")
+    im = read_logo(Path(_local_asset(path.resolve(), ROOT, True)), airline)
+    if im.getchannel("A").getextrema()[0] == 255:
+        raise ValueError("长版航司标志需要透明背景")
+    im.thumbnail((462, 153), Image.Resampling.LANCZOS)
+    pad = 25
+    plate = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad))
+    mask = Image.new("L", plate.size)
+    mask.paste(im.getchannel("A"), (pad, pad))
+    for radius, gain in ((10, 1.2), (3, 1.85)):
+        glow = Image.new("RGBA", plate.size, (215, 235, 255, 255))
+        glow.putalpha(mask.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: min(235, int(v * gain))))
+        plate.alpha_composite(glow)
+    plate.alpha_composite(im, (pad, pad))
+    return np.asarray(plate)
+
+
+def resolve_award_assets(args, result):
+    from models import CODE_FAMILY
+    from PIL import Image, ImageOps
+    import numpy as np
+    import re
+
+    audit = result["audit"]
+    airline = audit["top_airlines"][0][0]
+    path = args.award_logo
+    if path and args.no_logos:
+        raise ValueError("--award-logo 与 --no-logos 不能同时使用")
+    if not path and args.logo_dir:
+        code = result["config"].get("airline_codes", {}).get(airline, {"卡塔尔航空": "QR", **AIRLINES}.get(airline))
+        if code and re.fullmatch("[A-Z0-9]{2}", code):
+            base = args.logo_dir.resolve()
+            for ext in ("png", "svg"):
+                candidate = (base / f"{code}-wide.{ext}").resolve()
+                if not candidate.is_relative_to(base):
+                    raise ValueError("长版标志不能指向目录外")
+                if candidate.is_file():
+                    path = candidate
+                    break
+    if path:
+        result["award_logo"] = award_wordmark(path, airline)
+        audit["award_logo"] = {"airline": airline, "source": path.name}
+
+    photos = {}
+    for spec in args.aircraft_photo:
+        raw, sep, name = spec.partition("=")
+        code = raw.strip().upper()
+        if not sep or not name or code not in CODE_FAMILY or code in photos:
+            raise ValueError("--aircraft-photo 需要唯一的机型代码和路径，例如 B738=plane.png")
+        photos[code] = Path(name)
+    result["aircraft_photos"] = {}
+    for group in audit["aircraft_awards"]:
+        code = group["winners"][0]["model"]
+        path = photos.get(code)
+        group["art"] = "silhouette"
+        if not path:
+            continue
+        if path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp") or not path.is_file():
+            raise ValueError(f"{code} 飞机照片不存在或格式不支持")
+        with Image.open(path) as src:
+            image = ImageOps.exif_transpose(src).convert("RGBA")
+        box = image.getchannel("A").getbbox()
+        if not box:
+            raise ValueError(f"{code} 飞机照片完全透明")
+        image = image.crop(box)
+        image.thumbnail((543, 204) if group["category"] == "宽体机" else (480, 195), Image.Resampling.LANCZOS)
+        result["aircraft_photos"][code] = np.asarray(image)
+        group.update(art="photo", source=path.name)
+
+
 def logos(result, args):
     import numpy as np
     from PIL import Image, ImageFilter
@@ -133,7 +225,7 @@ def logos(result, args):
     sprites = {}
     evidence = {}
     result["audit"]["logos"] = evidence
-    if args.no_logos:
+    if args.no_logos or (args.award_logo and not args.logo_dir and not config.get("logos")):
         return sprites
 
     def resized(im, w, h):
@@ -191,16 +283,7 @@ def logos(result, args):
             or any(proof.get(k) is not True for k in ("accepted_by_user", "rights_confirmed"))
         ):
             raise ValueError(f"{airline} 缺少已确认标志或授权记录。补充配置，或明确选择 --no-logos")
-        file = Path(_local_asset(path, result["base"], True))
-        if file.suffix.lower() == ".svg":
-            js = "require('sharp')(process.argv[1],{density:240}).resize(900,450,{fit:'inside'}).png().toBuffer().then(b=>process.stdout.write(b))"
-            file = io.BytesIO(subprocess.check_output(["node", "-e", js, str(file)], cwd=ROOT))
-        with Image.open(file) as src:
-            im = src.convert("RGBA")
-        box = im.getchannel("A").getbbox()
-        if not box:
-            raise ValueError(f"{airline} 标志完全透明")
-        im = im.crop(box)
+        im = read_logo(Path(_local_asset(path, result["base"], True)), airline)
         small = Image.new("RGBA", (114, 114))
         art = dark_backdrop_guard(resized(im, 90, 78))
         art = resized(art, 108, 108) if art.width > 114 or art.height > 114 else art
@@ -732,6 +815,7 @@ def run(args):
     if args.online_weather and args.weather_cache.resolve().is_relative_to(target):
         raise ValueError("历史天气缓存不能放在新输出目录内")
     result = plan(args)
+    resolve_award_assets(args, result)
     bgm_info = resolve_bgm(args, result)
     ap_photo_path = resolve_airport_photo(args, result)
     target.parent.mkdir(exist_ok=True, parents=True)

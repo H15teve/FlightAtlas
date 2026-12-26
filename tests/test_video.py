@@ -2,9 +2,10 @@ import json
 from pathlib import Path
 import pytest
 from build import BASE
-from generate_video import logos, parse_frame_range, parser, run
+from generate_video import logos, parse_frame_range, parser, resolve_award_assets, run
 from video_plan import (
     apply_extra_events,
+    aircraft_awards,
     birthday,
     calendar_summary,
     compute_seasons,
@@ -484,6 +485,79 @@ def test_extra_events_tie_missing_reg_and_yield(tmp_path):
     res_bday = plan(history(tmp_path, records, "--birthday", "02-05"))
     assert res_bday["audit"]["extra_events"]["selected"] == []
     assert any(y["reason"] == "yielded_to_original" for y in res_bday["audit"]["extra_events"]["yielded"])
+
+
+def test_aircraft_awards_keep_variant_and_carrier_ties_in_order():
+    rows = [dict(model=m, airline=c) for m, c in [
+        ("B739", "KE"), ("B738", "CA"), ("B739", "KE"), ("B738", "MF"),
+        ("A333", "HU"), ("A333", "CX"), ("A333", "HU"), ("未记录", "CA"), ("?", "MF"),
+    ]]
+    narrow, wide = aircraft_awards(rows)
+    assert (narrow["category"], narrow["flights"]) == ("窄体机", 4)
+    assert narrow["winners"] == [
+        dict(model="B739", count=2, airlines=[("KE", 2)]),
+        dict(model="B738", count=2, airlines=[("CA", 1), ("MF", 1)]),
+    ]
+    assert wide == dict(category="宽体机", flights=3, winners=[
+        dict(model="A333", count=3, airlines=[("HU", 2)])])
+    assert aircraft_awards(rows[-2:]) == []
+
+
+@pytest.mark.parametrize("code,expected", [
+    ("B753", "窄体机"), ("E195", "窄体机"), ("A21N", "窄体机"), ("B737MAXF", "窄体机"),
+    ("A388", "宽体机"), ("B744", "宽体机"), ("A330F", "宽体机"), ("B77W", "宽体机"),
+])
+def test_single_aircraft_class(code, expected):
+    group, = aircraft_awards([dict(model=code, airline="DEMO")])
+    assert group["category"] == expected
+
+
+def test_award_art_is_independent_per_model_and_logo_slot(tmp_path):
+    from PIL import Image, ImageDraw
+
+    logo = Image.new("RGBA", (500, 150))
+    ImageDraw.Draw(logo).ellipse((10, 10, 489, 139), fill="black")
+    logo.save(tmp_path / "MF-wide.png")
+    logo.save(tmp_path / "MF.png")
+    photo = tmp_path / "plane.png"
+    logo.save(photo)
+    recs = [record(flight="MF1"), record(flight="MF2", model="A333", date="2025-03-02")]
+    options = history(tmp_path, recs, "--logo-dir", str(tmp_path), "--aircraft-photo", f"b738={photo}")
+    result = plan(options)
+    hud = logos(result, options)["厦门航空"][0]
+    resolve_award_assets(options, result)
+    assert np.array_equal(hud, logos(result, options)["厦门航空"][0])
+    assert result["audit"]["award_logo"]["source"] == "MF-wide.png"
+    art = result["award_logo"]
+    assert art[0, 0, 3] == 0 and art[art.shape[0] // 2, 20, 3] > 0
+    assert set(result["aircraft_photos"]) == {"B738"}
+    assert [g["art"] for g in result["audit"]["aircraft_awards"]] == ["photo", "silhouette"]
+    options.award_logo = photo
+    options.aircraft_photo.append(f"A333={photo}")
+    resolve_award_assets(options, result)
+    assert result["audit"]["award_logo"]["source"] == photo.name
+    assert set(result["aircraft_photos"]) == {"B738", "A333"}
+
+
+def test_award_assets_optional_and_invalid(tmp_path):
+    from PIL import Image
+
+    options = history(tmp_path, [record()], "--no-logos")
+    result = plan(options)
+    resolve_award_assets(options, result)
+    assert "award_logo" not in result and not result["aircraft_photos"]
+    assert result["audit"]["aircraft_awards"][0]["art"] == "silhouette"
+    options.aircraft_photo = ["B738=missing.png"]
+    with pytest.raises(ValueError, match="B738"):
+        resolve_award_assets(options, result)
+    blank = tmp_path / "empty.png"
+    Image.new("RGBA", (8, 8)).save(blank)
+    options.aircraft_photo = [f"B738={blank}"]
+    with pytest.raises(ValueError, match="完全透明"):
+        resolve_award_assets(options, result)
+    options.aircraft_photo *= 2
+    with pytest.raises(ValueError, match="唯一"):
+        resolve_award_assets(options, result)
 
 
 def test_logo_dir_png_svg_and_dark_backdrop_guard(tmp_path):

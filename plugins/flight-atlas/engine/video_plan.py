@@ -10,7 +10,7 @@ from carriers import apply_carriers, flight_number
 from data import departure_timing, adapt, catalog, elapsed, resolve_airport
 from history import comparable, present
 from mileage import CITIES, apply_mileage
-from models import SHORT
+from models import CODE_FAMILY, SHORT
 from reader import read_flights
 from report_assets import apply_aircraft_details
 from video_stories import postcheck_schedule, select_plan_events
@@ -1386,6 +1386,27 @@ def winners(values):
     return [(k, n) for k, n in counts.items() if n == high]
 
 
+def aircraft_awards(rows):
+    """Rank variants separately by cabin layout, keeping ties in flight order."""
+    groups = {"窄体机": [], "宽体机": []}
+    carriers = {}
+    for row in rows:
+        code = row["model"]
+        family = CODE_FAMILY.get(code)
+        if not family:
+            continue
+        category = "宽体机" if family[4] in {"wide", "jumbo", "double"} else "窄体机"
+        groups[category].append(code)
+        carriers.setdefault(code, []).append(row["airline"])
+    return [
+        dict(category=category, flights=len(codes), winners=[
+            dict(model=code, count=count, airlines=winners(carriers[code]))
+            for code, count in winners(codes)
+        ])
+        for category, codes in groups.items() if codes
+    ]
+
+
 def _utc_offset_label(dt):
     offset = dt.utcoffset()
     if offset is None:
@@ -2256,6 +2277,7 @@ def plan(args):
         carriers=rows[-1]["carriers"],
         top_airlines=tops[0],
         top_models=tops[1],
+        aircraft_awards=aircraft_awards(rows),
         top_routes=tops[2],
         top_airports=tops[3],
         tie_policy="并列全部记入核验，片尾显示最早出现的一项并标注并列",

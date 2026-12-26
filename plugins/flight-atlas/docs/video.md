@@ -65,7 +65,9 @@ python scripts/generate_video.py --history private/flight-history.json --config 
 | `--duration-source` | report（默认）遵循报告的时长策略。默认实际时长缺失时取同行表定时长。clocks 用两个机场的实际起降时刻、日期和时区复算。跨日不明确时补充 arrival_date。 |
 | `--config` | 可选报告配置。机场与航司显示名可分别用 airport_display_names 和 airline_display_names 覆盖。相对素材路径按配置所在目录解析。 |
 | `--logo-dir` | 用户明确指定的私人透明标志目录，按航司两位代码命名，支持 `<IATA>.png` 与 `<IATA>.svg`（同时存在时优先 `.png`）。视频优先使用 1∶1–1.6∶1 的独立图形标/尾翼标，禁止白底方块；详见 [标志版式与获取指南](../skills/flight-video/references/logo-guide.md)。仅用于本人本地视频，不据此认定具备公开分发权。 |
-| `--no-logos` | 明确选择只显示航司文字。未指定上述两个标志参数时，读取报告已核准的 logos、logo_evidence 和 airline_codes。 |
+| `--award-logo` | 为“年度飞行之最”单独指定透明长版 PNG 或 SVG，自动加外发光。优先使用明确指定的文件，其次查找 `--logo-dir` 里的 `<IATA>-wide.png` 或 `<IATA>-wide.svg`，都没有时沿用普通标志。 |
+| `--aircraft-photo` | 按机型指定本地照片，可重复，例如 `--aircraft-photo B738=737.png --aircraft-photo A333=330.png`。支持 PNG、WebP、JPG。推荐透明侧面图，普通照片会保留背景。未指定的机型使用内置剪影。 |
+| `--no-logos` | 只显示航司文字，不能与 `--award-logo` 同用。没有指定标志参数时，读取报告已核准的 logos、logo_evidence 和 airline_codes。 |
 | `--bgm` / `--no-bgm` | 默认自动使用插件内置公有领域配乐（`assets/audio/default_bgm.ogg`，格里格 *Morning Mood*，Musopen Symphony Orchestra）。可用 `--bgm <路径>` 指定本地自定义音频（支持 FLAC/MP3/WAV/OGG/M4A 等，音频不足时自动循环，超过时精确裁切至画面结束），或在配置中设置 `bgm`；用 `--no-bgm` 或配置 `"bgm": false` 输出静音视频。 |
 | `--bgm-fade-in` / `--bgm-fade-out` | 背景音乐开头渐入（默认 `2.0` 秒）与结尾渐出（默认 `3.5` 秒）时长，亦可在配置中设 `bgm_fade_in` / `bgm_fade_out`。短片会自动按片长比例收敛。 |
 | `--airport-photo` / `--no-airport-photo` | 可选“年度飞行之最”最常进出港机场实景照片（复用 `flight-report` 的 `scripts/acquire_report_asset.py`，支持 `kind: "airport_photo"` 生成 `airport_photos` 与 `airport_photo_evidence` 配置片段，须含 `source` / `credit` / `license` 及 `accepted_by_user: true` / `rights_confirmed: true`；也可用 `--airport-photo <本地JPG/PNG>` 明确指定仅用于本机视频的私人照片）。可用 `--airport-photo-focus X,Y`（默认 `0.5,0.5`，`0..1`）微调裁剪重心（例如 `Y` 调小偏上取景以避开裁切塔台）。请勿抓取 FR24 / JetPhotos 版权照片；未提供或使用 `--no-airport-photo` 时自动显示三字码徽章。 |
@@ -122,6 +124,12 @@ python scripts/generate_video.py --history private/flight-history.json --config 
 
 ## 航司标志版式与获取
 
-视频全程为深色星空底，与静态报告的浅色纸面不同，优先使用 **1∶1–1.6∶1 的独立图形标或尾翼标**、透明背景（禁止白底方块）、深色标志优先深底反白版。对低亮度透明标志，脚本会自动叠加一层极柔和的浅色微光晕提升可读性。完整版式尺寸、公开获取渠道（官方媒体页、Wikimedia Commons、Soaring Symbols、Flyt Wingsuit、Simple Icons）及 Agent 协助流程见 [标志版式与获取指南](../skills/flight-video/references/logo-guide.md)。
+航段左上角优先使用透明图形标或尾翼标。“年度飞行之最”优先使用长版标志。比如在同一个标志目录中放入 `CA.png` 和 `CA-wide.png`，前者用于回放，后者用于国航位居第一的年度统计。详见[标志版式与获取指南](../skills/flight-video/references/logo-guide.md)。
+
+### 窄体机与宽体机
+
+先用 `--plan-only` 查看 `video-audit.json` 中的 `aircraft_awards`。每类的 `flights` 为总次数，`winners` 列出全部并列第一的机型和次数。每款机型的 `airlines` 记录乘坐最多的航司及次数。画面展示最早乘坐的并列机型，并标注“并列”。原有 `top_models` 保留全年所有机型的总榜。
+
+按 `winners` 首项的 `model` 代码匹配照片。只提供窄体机照片时，宽体机仍显示剪影，反之亦然。缺少某一类时自动调整行距。无法识别的机型不参与分类，两类都无法识别时保留原来的机型行。照片和长版标志仅从本地读取，用户无需提供素材也能用默认剪影生成视频。
 
 里程按选定来源汇总，不显示英里。达到 [地球赤道周长约 40,075 公里](https://www.nasa.gov/space-science-and-astrobiology-at-ames/interesting-fact-of-the-month-current/interesting-fact-of-the-month-2020/) 时显示绕地球圈数，低于此值时按 [京沪高速铁路全长 1,318 公里](https://www.nra.gov.cn/ztzl/hd/cxdh/cxcg/kjj/jsjb/201705/t20170502_146895.shtml) 折算单程次数。换算前先判断阈值。核验文件的 comparison 记录基准和显示文字。

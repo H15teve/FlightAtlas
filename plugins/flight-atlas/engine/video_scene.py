@@ -626,8 +626,10 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         a[:, :, 3] = np.clip(alpha * 255, 0, 255)
         return a
 
-    def aircraft():
-        code = top_model[0]
+    def aircraft(code):
+        photo = plan.get("aircraft_photos", {}).get(code)
+        if photo is not None:
+            return photo
         family = GENERIC_FAMILY.get(code) or (CODE_FAMILY[code][0] if code in CODE_FAMILY else None)
         if not family:
             return None
@@ -639,7 +641,12 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         im.thumbnail((498, 171), Image.Resampling.LANCZOS)
         return np.ascontiguousarray(im)
 
-    jet = aircraft()
+    def awards_gradient():
+        x = np.clip((np.arange(2490, dtype=np.float32) / 3 - 340) / 490, 0, 1)
+        ramp = 1 - x * x * (3 - 2 * x)
+        y = np.linspace(0, 1, 2160, dtype=np.float32)
+        opacity = 226 - 43 * y * y
+        return shade(np.rint(opacity[:, None] * ramp[None, :]).astype("uint8"))
 
     def fadepanel():
         a = np.zeros((12, 2010, 4), np.uint8)
@@ -648,6 +655,8 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         return np.repeat(a, 180, axis=0)
 
     panel = vertical_shade(800, 800, 590, 229) if portrait else fadepanel()
+
+    award_panel = panel if portrait else awards_gradient()
 
     @lru_cache(16)
     def airport_iata_badge(code):
@@ -673,10 +682,34 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
     chapter_year = (str(year), 26, "#ffc36b", 2)
     chapter_wordmark = ("F L I G H T    A T L A S", 14, "#ffc36b", True)
 
+    def award_rows():
+        logo = plan.get("award_logo")
+        if logo is None and top_air[0] in sprites:
+            logo = sprites[top_air[0]][1]
+        yield ("航司", len(tops[0]), full.get(top_air[0], top_air[0]), top_air[1], logo, "AIRLINE")
+        groups = audit.get("aircraft_awards", [])
+        if not groups:
+            yield ("机型", len(tops[1]), SHORT.get(top_model[0], top_model[0]), top_model[1],
+                   aircraft(top_model[0]), "AIRCRAFT")
+        for group in groups:
+            best = group["winners"][0]
+            code = best["model"]
+            yield (group["category"], len(group["winners"]), SHORT.get(code, code),
+                   best["count"], aircraft(code), "AIRCRAFT")
+        card = airport_photo if airport_photo is not None else airport_iata_badge(top_ap[0])
+        name = airport_names.get(top_ap[0], top_ap[0])
+        if top_ap[0] not in name:
+            name += " " + top_ap[0]
+        yield ("机场", len(top_ap_list), name, top_ap[1], card, "")
+
+    award_items = list(award_rows())
+    row_height = 104 if len(award_items) == 4 else 134
+    row_start = 206 if len(award_items) == 4 else 218
+
     def awards(end, line, fade_out, aw_len=164):
         sc = min(1.0, max(0.4, aw_len / 164.0))
         op = ease(end / max(8, round(22 * sc))) * fade_out
-        paste_shade(panel, 0, op)
+        paste_shade(award_panel, 0, op)
 
         def lineitem(x, y, s, n, c="#f9fafb", b=True, delay=0, width=460):
             a = ease((end - delay * sc) / max(8, round(18 * sc))) * fade_out
@@ -686,36 +719,22 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         gray = "#b7cede"
         lineitem(60, 68, *chapter_year)
         lineitem(58, 115, "年度飞行之最", OUTRO_TITLE_SIZE)
-        for y in (218, 352, 486, 620):
-            paste(divider, 62, y, op)
-        if top_air[0] in sprites:
-            sprite = sprites[top_air[0]][1]
-            paste(sprite, 145 - sprite.shape[1] / 6, 285 - sprite.shape[0] / 6, op)
-        else:
-            lineitem(62, 268, "AIRLINE", 21, g)
-        if jet is not None:
-            paste(jet, 144 - jet.shape[1] / 6, 419 - jet.shape[0] / 6, ease((end - 11 * sc) / max(8, round(16 * sc))) * fade_out)
-        else:
-            lineitem(62, 407, "AIRCRAFT", 21, g)
-        ap_op = ease((end - 18 * sc) / max(8, round(16 * sc))) * fade_out
-        ap_card = airport_photo if airport_photo is not None else airport_iata_badge(top_ap[0])
-        paste(ap_card, 145 - ap_card.shape[1] / 6, 553 - ap_card.shape[0] / 6, ap_op)
+        for k in range(len(award_items) + 1):
+            paste(divider, 62, row_start + k * row_height, op)
         a, b = top_pair[0]
-        ap_title = "机场" + (" · 并列" if len(top_ap_list) > 1 else "")
-        rows_meta = [
-            ("航司" + (" · 并列" if len(tops[0]) > 1 else ""), full.get(top_air[0], top_air[0]), tops[0][0][1], 247, 23),
-            ("机型" + (" · 并列" if len(tops[1]) > 1 else ""), SHORT.get(top_model[0], top_model[0]), tops[1][0][1], 381, 23),
-            (ap_title, airport_names.get(top_ap[0], top_ap[0]), top_ap[1], 515, 21),
-        ]
-        for k, (title_txt, val_txt, count, y, val_size) in enumerate(rows_meta):
+        for k, (title, ties, value, count, art, fallback) in enumerate(award_items):
+            y = row_start + row_height * (k + 0.5)
             delay = 6 * (k + 1)
-            lineitem(247, y, title_txt, 16, gray, False, delay)
-            lineitem(246, y + 34, val_txt, val_size, delay=delay, width=285 if portrait else 177)
-            if portrait:
-                alpha = ease((end - delay * sc) / max(8, round(18 * sc))) * fade_out
-                tx(658, y + 34 + 10 * (1 - alpha), f"{count} 次" if count else "—", 22, g, True, "r", alpha, width=105)
+            alpha = ease((end - delay * sc) / max(8, round(18 * sc))) * fade_out
+            rise = 10 * (1 - alpha)
+            if art is not None:
+                paste(art, 151 - art.shape[1] / 6, y - art.shape[0] / 6 + rise, alpha)
             else:
-                lineitem(437, y + 34, f"{count} 次" if count else "—", 22, g, delay=delay, width=75)
+                tx(151, y - 14 + rise, fallback, 20, g, True, "m", alpha, width=160)
+            lineitem(257, y - 34, title + (" · 并列" if ties > 1 else ""), 16, gray, False, delay)
+            lineitem(256, y - 4, value, 23, delay=delay, width=280 if portrait else 170)
+            tx(658 if portrait else 505, y - 4 + rise, f"{count} 次" if count else "—",
+               22, g, True, "r", alpha, width=105 if portrait else 75)
         lineitem(61, wordmark_y, *chapter_wordmark, delay=18)
         # Parade of N small aircraft (capped at 12) flying sequentially along the winning route a -> b
         fade = ease((end - 18 * sc) / max(7, round(15 * sc))) * fade_out
