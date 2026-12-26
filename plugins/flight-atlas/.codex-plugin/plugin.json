@@ -1,6 +1,6 @@
 {
   "name": "flight-atlas",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local flight passports, statistics and annual globe videos from Umetrip records.",
   "author": {"name": "FlightAtlas contributors"},
   "license": "MIT",

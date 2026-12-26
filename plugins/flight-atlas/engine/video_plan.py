@@ -1836,6 +1836,11 @@ def load_optional_annual_report(path, year, distance_mode, rows):
 
 
 def plan(args):
+    brightness = getattr(args, "globe_brightness", None)
+    if brightness is None:
+        brightness = 0.55 if getattr(args, "dark_mode", False) else 1.0
+    if not 0 <= brightness <= 1:
+        raise ValueError("--globe-brightness 必须在 0 到 1 之间")
     base = args.config.resolve().parent if args.config else Path.cwd()
     c = json.loads(args.config.read_text("utf-8-sig")) if args.config else {}
     if not isinstance(c, dict):
@@ -2263,6 +2268,7 @@ def plan(args):
         camera=mode_camera,
         follow_segments=[i + 1 for i, row in enumerate(rows) if row["camera"] == "follow"],
         city_label_segments=[i + 1 for i, row in enumerate(rows) if row["city_labels"]],
+        globe_brightness=brightness,
         orientation=getattr(args, "orientation", "landscape"),
         resolution=video_size(args),
     )

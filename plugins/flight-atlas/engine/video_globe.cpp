@@ -52,7 +52,7 @@ cbuffer CamCB : register(b0) {
     float4 c1; // right.y, right.z, up.x, up.y
     float4 c2; // up.z, front.x, front.y, front.z
     float4 c3; // light.x, light.y, light.z, follow grade
-    float4 c4; // x: Pacific opening fade
+    float4 c4; // x: Pacific opening fade, y: daylight reduction
 };
 
 Texture2D<float4> dayTex : register(t0);
@@ -157,6 +157,8 @@ uint3 shadePixel(uint i, uint j) {
     daylight = lerp(daylight, lum * float3(0.72, 0.90, 1.08), 0.38 * c3.w) * (1.0 - 0.24 * c3.w);
     nightC *= 1.0 + 0.16 * c3.w;
     daylight *= lerp(float3(1,1,1),float3(.68,.90,.82),c4.x);
+    // Fade in above the horizon only. Preserve diffuse twilight on the night side.
+    daylight *= 1.0f - c4.y * smooth01(mu / 0.24f);
     float3 rgb = sqrt(nightC * nightC + daylight * daylight);
 
     float introDim = c4.x * (1.0 - smooth01((mu + .2) / .58));
@@ -408,6 +410,7 @@ EXPORT int gpu_render(unsigned char* out, const double* cam) {
     for (int i = 0; i < 15; ++i) cbData[i] = float(cam[i]);
     cbData[15] = float(cam[15]);
     cbData[16] = float(cam[16]);
+    cbData[17] = float(cam[17]);
     g_gpu.ctx->Unmap(g_gpu.cb, 0);
 
     ID3D11ShaderResourceView* srvs[2] = { g_gpu.daySRV, g_gpu.nightSRV };
@@ -507,12 +510,14 @@ EXPORT void render(unsigned char*out,double*cam,const unsigned char*day,const un
  float daylight=sun*(C*1.26f+(c==0?14:c==1?37:55));
  dayRGB[c]=daylight*(1.f-dusk*(c==0?.24f:c==1?.10f:0.f));
  }
+ float exposure=1.f-float(cam[17])*smooth(mu/.24f);
  float lum=.22f*dayRGB[0]+.70f*dayRGB[1]+.08f*dayRGB[2];
  for(int c=0;c<3;c++){
  float target=lum*(c==0?.72f:c==1?.90f:1.08f);
  float daylight=(dayRGB[c]+(target-dayRGB[c])*.38f*grade)*(1.f-.24f*grade);
  constexpr float tint[]={.32f,.10f,.18f};
  daylight*=1-opening*tint[c];
+ daylight*=exposure;
  float night=rgb[c]*lights*(1.f+.16f*grade);
  rgb[c]=sqrtf(night*night+daylight*daylight);}
  // Blend the grazing surface into the same atmospheric edge color as outside.

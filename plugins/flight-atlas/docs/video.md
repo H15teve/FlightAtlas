@@ -51,6 +51,8 @@ python scripts/generate_video.py --history private/flight-history.json --config 
 |---|---|
 | `--input` 或 `--history` | 指向完整 CSV、插件支持的工作簿或 flight-history.json。按 [导入字段](../skills/flight-report/references/input-and-options.md) 处理，复用 column_map、机场别名、共享航班核验和机体补充资料。 |
 | `--year` | 必填，按起飞机场当地日期筛选，再按 UTC 顺序播放。缺少完整日期或起飞时刻时需补全。 |
+| `--dark-mode` | 暗黑模式将白昼日照降至 55%。普通模式保留 100%。日照调整从晨昏线向白昼一侧逐渐生效，夜面、城市灯光、星空和航迹不受影响。 |
+| `--globe-brightness` | 设置白昼日照比例，范围为 0 至 1，包含两端。可单独使用，也可覆盖暗黑模式的默认值。例如 `--dark-mode --globe-brightness 0.7` 保留 70% 日照。实际比例记录在 `video-audit.json` 的 `globe_brightness` 字段。 |
 | `--camera` | 默认 auto。按所选里程来源计算每段距离。低于 800 公里使用全景，800 公里起轻微跟随，1,500 公里起加大跟随幅度，达到 3,000 公里后完整跟随。镜头起降拉近、巡航拉远，缩放幅度随里程连续增加。时间紧张时优先保留长航段飞行时间。overview 固定使用全景，follow 对所有航段使用完整跟随。 |
 | `--city-labels` / `--no-city-labels` | 默认只在跟随镜头显示沿途中文城市名。可显式开启全景标注或完全关闭沿途标注。起降机场保持原有标签。浅色小圆点标出城市点位，中文名紧随其下，起降机场使用金色光点。城市按地理点位投影，根据地图比例、遮挡与可用空间筛选，不计入行程统计。 |
 | `--orientation` | landscape（默认横屏）或 portrait（竖屏）。竖屏的 720p、1080p、4K 分别为 720×1280、1080×1920、2160×3840。横竖屏共用时间轴，分别使用独立输出目录。 |
@@ -74,7 +76,7 @@ python scripts/generate_video.py --history private/flight-history.json --config 
 | `--pace` | 节奏档位：`compact`（约 `0.55×` 紧凑）、`normal`（默认）、`relaxed`（约 `1.25×` 舒缓）。也可在配置中写 `pace`。被 `--target-duration` 覆盖。 |
 | `--target-duration` | 可选目标成片时长（秒，如 `--target-duration 90`），可在配置中写 `target_duration`。引擎按预算反推结构化时间轴缩放，保留可读下限（普通段 ≥ 28 帧、彩蛋段 ≥ 42 帧），触及下限时自动兜底并在核验文件提示可配合 `--no-calendar` / `--no-seasons` 进一步缩短。 |
 | `--annual-report` | 可选年度盘点补充 JSON（见 [精简提取提示词](../skills/flight-video/references/annual-report-prompt.txt)）。不增加基础输入要求；仅接入来源与口径明确、能唯一关联航段的字段。已核验的总里程百分位作为主高亮显示于总览页总里程下方（地球/高铁换算移至其下方作次级说明），最大温差/候机记录作为对应航段彩蛋显示（未启用全球历史气象且含国际航段时，航旅纵横温差自动标为“国内最大温差”），同比仅写入核验 JSON 不上屏。 |
-| `--output` | 新目录。保存视频或预览及 video-audit.json。核验文件含航段、时间、预计时长（`duration_seconds`、`min_readable_duration_seconds`、`pace`、`target_duration`、`clamped_to_min_readable`）、统一时间轴 `timeline`、日历、`registration_coverage`、故事取舍 `stories`、性能与生日事件，需与原始记录一样私密保存。 |
+| `--output` | MP4 内嵌开场年份与副标题完整显示时的封面，截取片段时也沿用这张封面。`cover_frame` 记录它在完整时间轴上的帧号（从 0 开始）。请选择新目录。保存视频或预览及 video-audit.json。核验文件含航段、时间、预计时长（`duration_seconds`、`min_readable_duration_seconds`、`pace`、`target_duration`、`clamped_to_min_readable`）、统一时间轴 `timeline`、日历、`registration_coverage`、故事取舍 `stories`、性能与生日事件，需与原始记录一样私密保存。 |
 
 ## 核验规则
 

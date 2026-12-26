@@ -4,12 +4,12 @@
 
 ## 1. 打开千穰助手
 
-依次进入 **我 → 全部 → 特色服务 → 千穰助手**。下面的截图标出了入口和输入位置。
+依次进入 **我 → 全部 → 特色服务 → 千穰助手**。按图中编号操作，在第 5 步的输入框里粘贴提示词。点击截图可查看完整页面。
 
 <p>
-<img src="../assets/tutorial/01-me-all.png" width="250" alt="我页面的全部入口">
-<img src="../assets/tutorial/02-services.png" width="250" alt="特色服务中的千穰助手">
-<img src="../assets/tutorial/03-chat.png" width="250" alt="千穰助手输入框">
+<a href="../assets/tutorial/01-me-all.png"><img src="../assets/tutorial/01-me-all.png" width="250" height="316" alt="第 1、2 步，点击我，再点击全部"></a>
+<a href="../assets/tutorial/02-services.png"><img src="../assets/tutorial/02-services-view.svg" width="250" height="316" alt="第 3、4 步，在特色服务中选择千穰助手"></a>
+<a href="../assets/tutorial/03-chat.png"><img src="../assets/tutorial/03-chat-view.svg" width="250" height="316" alt="第 5 步，在输入框粘贴提示词"></a>
 </p>
 
 ## 2. 选择提取方式

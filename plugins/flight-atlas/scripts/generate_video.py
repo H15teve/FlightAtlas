@@ -29,6 +29,8 @@ def parser():
     p.add_argument("--config", type=Path)
     p.add_argument("--output", type=Path, required=True, help="新的私有输出目录")
     p.add_argument("--year", type=int, required=True)
+    p.add_argument("--dark-mode", action="store_true", help="将白昼日照降至 55%，夜面保持原样")
+    p.add_argument("--globe-brightness", type=float, metavar="0..1", help="白昼日照比例，覆盖暗黑模式的默认值")
     p.add_argument("--camera", choices=["auto", "overview", "follow"], default="auto")
     p.add_argument("--city-labels", action=argparse.BooleanOptionalAction, default=None, help="沿途中文城市名，默认仅跟随镜头显示")
     p.add_argument("--orientation", choices=["landscape", "portrait"], default="landscape")
@@ -344,6 +346,39 @@ def resolve_bgm(args, result):
     return info
 
 
+# The year and subtitle have finished fading in, and the reel has not moved yet.
+COVER_FRAME = round(2 * FPS / 3)
+
+
+def attach_cover(output, index=COVER_FRAME, *, poster=None):
+    """Embed one JPEG without re-encoding or extending the main video/audio."""
+    output = Path(output)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        cover = Path(tmp) / "cover.jpg"
+        tagged = Path(tmp) / "tagged.mp4"
+        if poster is None:
+            subprocess.run([
+                "ffmpeg", "-v", "error", "-i", str(output), "-map", "0:V:0",
+                "-vf", f"select=eq(n\\,{index})", "-frames:v", "1", "-q:v", "2", str(cover),
+            ], check=True)
+        else:
+            poster.save(cover, quality=95)
+        subprocess.run([
+            "ffmpeg", "-v", "error", "-i", str(output), "-i", str(cover),
+            "-map", "0:V:0", "-map", "0:a?", "-map", "1:v:0", "-c", "copy",
+            "-disposition:v:1", "attached_pic", "-movflags", "+faststart", str(tagged),
+        ], check=True)
+        streams = json.loads(subprocess.check_output([
+            "ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+            "stream=width,height,nb_frames:stream_disposition=attached_pic", "-of", "json", str(tagged),
+        ]))["streams"]
+        if len(streams) != 2 or not streams[1]["disposition"]["attached_pic"] or any(
+            streams[0][key] != streams[1][key] for key in ("width", "height")
+        ):
+            raise ValueError("MP4 封面缺失或尺寸不符")
+        tagged.replace(output)
+
+
 def encode(args, result, frame, output, lib=None, bgm=None):
     import time
 
@@ -628,14 +663,23 @@ def render(args, result, work, stage, bgm=None, airport_photo_path=None):
             result["audit"]["renderer"] = "cpu"
         frame = make_scene(result, lib, textures, fonts, sprites, use_gpu=use_gpu, airport_photo=ap_card)
         if not args.preview:
-            encode(args, result, frame, stage / f"FlightAtlas-{args.year}-{args.resolution}.mp4", lib=lib, bgm=bgm)
+            output = stage / f"FlightAtlas-{args.year}-{args.resolution}.mp4"
+            start, end = parse_frame_range(args.frame_range, result["audit"]["frames"])
+            poster = None
+            if not start <= COVER_FRAME < end:
+                # A clipped export may omit the entire intro.
+                poster = Image.frombytes("RGB", video_size(args, "4k"), frame(COVER_FRAME).raw)
+                poster = poster.resize(video_size(args), Image.Resampling.LANCZOS)
+            encode(args, result, frame, output, lib=lib, bgm=bgm)
+            attach_cover(output, COVER_FRAME - start, poster=poster)
+            result["audit"]["cover_frame"] = COVER_FRAME
         else:
             tl = result["timeline"]
             outro = tl["outro"]
             seg0 = tl["segments"][0]
             aw_s, aw_e = outro["awards"]
             frames = {
-                20, tl["intro"]["cam_blend_start"] // 2, tl["intro"]["title_end"] - 24,
+                COVER_FRAME, tl["intro"]["cam_blend_start"] // 2, tl["intro"]["title_end"] - 24,
                 min(seg0["end"] - 1, seg0["start"] + max(10, (seg0["end"] - seg0["start"]) // 2)),
                 (aw_s + aw_e) // 2,
                 min(result["audit"]["frames"] - 1, (outro["recap"]["settled"] + outro["freeze"]["start"]) // 2),

@@ -1680,7 +1680,9 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         grade = mix(grade, 1.0, opening)
         aw_start, aw_end = outro_tl["awards_cam"]
         grade *= 1 - ease((f - aw_start) / max(1, aw_end - aw_start))
-        cam_arr = (ct.c_double * 17)(cx, cy, R, *right, *up, *front, *light_vec, grade, opening)
+        cam_arr = (ct.c_double * 18)(
+            cx, cy, R, *right, *up, *front, *light_vec, grade, opening, 1.0 - audit.get("globe_brightness", 1.0)
+        )
         if use_gpu:
             if not lib.gpu_render(buf, cam_arr):
                 raise RuntimeError("GPU 渲染失败")

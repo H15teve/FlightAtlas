@@ -1117,6 +1117,42 @@ def test_v4_encode_4k_direct_yuv_and_globe_fast_paths(tmp_path, monkeypatch):
                 _ctypes.FreeLibrary(lib._handle)
 
 
+@pytest.mark.parametrize("options, expected", [
+    ([], 1.0), (["--dark-mode"], 0.55), (["--globe-brightness", "0"], 0.0),
+    (["--dark-mode", "--globe-brightness", "0.72"], 0.72),
+    (["--globe-brightness", "1", "--dark-mode"], 1.0),
+])
+def test_daylight_settings(tmp_path, options, expected):
+    assert plan(args(tmp_path, *options))["audit"]["globe_brightness"] == expected
+
+
+@pytest.mark.parametrize("value", ["-0.1", "1.01", "nan", "inf"])
+def test_invalid_daylight(tmp_path, value):
+    with pytest.raises(ValueError, match="globe-brightness"):
+        plan(args(tmp_path, "--globe-brightness", value))
+
+
+def test_embedded_title_frame(tmp_path):
+    import shutil
+    import subprocess
+    from generate_video import attach_cover, COVER_FRAME
+
+    if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+        pytest.skip("FFmpeg unavailable")
+    path = tmp_path / "portrait.mp4"
+    # Only the expected title frame is white. The rest of the silent clip is black.
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray",
+        "-s", "36x64", "-r", "30", "-i", "-", "-c:v", "mpeg4", str(path),
+    ], input=b"".join(bytes([255 if i == COVER_FRAME else 0]) * (36 * 64) for i in range(30)), check=True)
+    attach_cover(path)
+    cover = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(path), "-map", "0:v:1",
+        "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-",
+    ])
+    assert len(cover) == 36 * 64 and min(cover) > 240
+
+
 def test_portrait_native_clipping(tmp_path):
     import ctypes as ct
     import os
@@ -1135,13 +1171,32 @@ def test_portrait_native_clipping(tmp_path):
         assert not canvas[:, :2140].any()
 
         # An offscreen globe leaves every pixel in space, so no textures are sampled.
-        cam = (ct.c_double * 17)(-2000, -2000, 100)
+        cam = (ct.c_double * 18)(-2000, -2000, 100)
         lib.render(canvas.ctypes.data, cam, None, None)
         sky = canvas[:600].copy()
         assert np.count_nonzero(sky[:, :, 1] > 110) > 100
         cam[16] = 1
         lib.render(canvas.ctypes.data, cam, None, None)
         assert np.array_equal(canvas[:600], sky)
+        # Sun on the right. Compare both hemispheres, including the terminator.
+        cam = (ct.c_double * 18)(360, 640, 100, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)
+        day = np.zeros((2700, 5400, 3), dtype=np.uint8)
+        night = np.zeros((6750, 13500, 3), dtype=np.uint8)
+        night[:3376, 13498:, 0] = 40
+        lib.render(canvas.ctypes.data, cam, day.ctypes.data, night.ctypes.data)
+        normal = canvas[1920].copy()
+        cam[17] = 0.45
+        lib.render(canvas.ctypes.data, cam, day.ctypes.data, night.ctypes.data)
+        assert np.array_equal(normal[:1081], canvas[1920, :1081])
+        # Subtract the unchanged atmospheric contribution before measuring sunlight.
+        dim = int(canvas[1920, 1230, 2])
+        cam[17] = 1
+        lib.render(canvas.ctypes.data, cam, day.ctypes.data, night.ctypes.data)
+        base = int(canvas[1920, 1230, 2])
+        assert np.array_equal(normal[:1081], canvas[1920, :1081])
+        assert dim > base
+        assert dim - base == pytest.approx(0.55 * (int(normal[1230, 2]) - base), abs=1)
+
         # The same overlay must preserve stars while shading terrain at full strength.
         canvas[:80, :80] = 200
         sprite[:, :, :3] = 0
