@@ -74,3 +74,19 @@ def test_uniform_aircraft_palette_and_alpha_audit():
         assert is_gray[eyes & visible].any(),key
         if key in {'A339','A350'}:assert is_black[eyes & visible].any(),key
         else:assert not is_black[visible].any(),key
+
+def test_platform_packages_share_engine_and_fonts():
+    spec = importlib.util.spec_from_file_location("release", ROOT / "scripts/package_release.py")
+    release = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(release)
+    files = release.public_files()
+    codex = set(release.package_files(files, "codex"))
+    agy = set(release.package_files(files, "agy"))
+    assert codex - agy == {ROOT / ".agents/plugins/marketplace.json"}
+    assert agy - codex == {ROOT / "scripts/install_antigravity.py"}
+    common = codex & agy
+    assert BASE / "engine/video_fonts.py" in common
+    assert len([p for p in common if p.suffix == ".ttf"]) == 4
+    assert not any("misans" in p.name.lower() for p in common)
+    for name in ("orbitron", "spacegrotesk", "jetbrainsmono", "smiley"):
+        assert BASE / "assets/fonts" / (name + "-license.txt") in common

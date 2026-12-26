@@ -1,0 +1,97 @@
+{
+  "scope": "2026 年部分客运机场，日期按机场当地时间。open 从当日开始，close 从当日停止。",
+  "events": [
+    {
+      "kind": "open",
+      "date": "2026-04-16",
+      "iata": "JJU",
+      "cn": "卡科尔托克",
+      "lat": 60.76417,
+      "lon": -46.06583,
+      "country": "GL",
+      "tz": "America/Nuuk",
+      "source": "https://www.airports.gl/en/article/a-new-era-in-south-greenland-qaqortoq-airport-opens/",
+      "short_name": "卡科尔托克"
+    },
+    {
+      "kind": "open",
+      "date": "2026-04-29",
+      "iata": "BFY",
+      "cn": "蚌埠滕湖",
+      "lat": 33.1625,
+      "lon": 117.06278,
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "source": "https://www.mot.gov.cn/xinwen/jiaotongyaowen/202604/t20260430_4204601.html",
+      "short_name": "滕湖"
+    },
+    {
+      "kind": "open",
+      "date": "2026-06-12",
+      "iata": "LTJ",
+      "cn": "巴音郭楞轮台",
+      "lat": 41.58372,
+      "lon": 84.27866,
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "source": "https://xj.caac.gov.cn/dqxw/art/2026/art_628575106.html",
+      "short_name": "轮台"
+    },
+    {
+      "kind": "open",
+      "date": "2026-06-15",
+      "iata": "DXN",
+      "cn": "诺伊达",
+      "lat": 28.179868,
+      "lon": 77.611843,
+      "country": "IN",
+      "tz": "Asia/Kolkata",
+      "source": "https://www.niairport.in/en/company/news/2026/2026-06-15",
+      "short_name": "诺伊达"
+    },
+    {
+      "kind": "close",
+      "date": "2026-11-26",
+      "iata": "HET",
+      "cn": "呼和浩特白塔",
+      "lat": 40.8514,
+      "lon": 111.824,
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "source": "https://inews.nmgnews.com.cn/system/2026/11/23/030428578.shtml",
+      "short_name": "白塔"
+    },
+    {
+      "kind": "open",
+      "date": "2026-11-26",
+      "iata": "HET",
+      "cn": "呼和浩特盛乐",
+      "lat": 40.4797,
+      "lon": 111.5731,
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "source": "https://wap.sasac.gov.cn/n2588025/n2588124/c36258239/content.html",
+      "short_name": "盛乐"
+    },
+    {
+      "kind": "open",
+      "date": "2026-12-06",
+      "iata": "ZZH",
+      "cn": "枣庄翼云",
+      "lat": 34.90764,
+      "lon": 117.40694,
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "source": "https://jtt.shandong.gov.cn/art/2026/12/7/art_15690_10337815.html",
+      "short_name": "翼云"
+    }
+  ],
+  "farewells": [
+    {
+      "iata": "XMN",
+      "title": "再见高崎👋",
+      "note": "年度最后一次进出港。翔安计划于 2027-01-21 转场，高崎并未在 2026 年停用。",
+      "source": "https://static.cninfo.com.cn/finalpage/2026-12-14/1225723185.PDF"
+    }
+  ]
+}

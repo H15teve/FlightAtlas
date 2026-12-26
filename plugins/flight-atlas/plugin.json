@@ -1,9 +1,18 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flight-atlas",
-  "version": "0.1.3",
-  "description": "Local FlightAtlas passport and flight statistics from Umetrip spreadsheets, with built-in aircraft art and opt-in TPM lookup.",
+  "version": "0.2.0",
+  "description": "Local FlightAtlas passport, annual MP4 replay and flight statistics from Umetrip spreadsheets, with built-in aircraft art and opt-in TPM lookup.",
   "author": {"name": "FlightAtlas contributors"},
   "license": "MIT",
-  "keywords": ["flight report", "Umetrip", "航旅纵横", "passport", "local-first"]
+  "keywords": ["flight video", "飞行回顾", "flight report", "Umetrip", "航旅纵横", "passport", "local-first"],
+  "displayName": "FlightAtlas",
+  "logo": "assets/logo.svg",
+  "homepage": "https://github.com/H15teve/FlightAtlas",
+  "repository": "https://github.com/H15teve/FlightAtlas",
+  "suggestedPrompts": [
+    "用 flight-report 技能从我的航旅纵横 CSV 生成飞行护照和统计报告，先带我确认里程口径和展示栏目",
+    "用 flight-video 生成年度飞行回顾视频，复用已有记录，缺少时给我指定年份的提取提示词",
+    "我只提供了新增航班，请先核对上次保存的历史和配置，合并后更新报告"
+  ]
 }

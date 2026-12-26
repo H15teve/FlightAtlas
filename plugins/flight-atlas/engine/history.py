@@ -4,7 +4,7 @@ from reader import HEADERS
 from carriers import flight_number
 from data import catalog,resolve_airport,elapsed
 
-EXTRA=['model_source','minutes_header','scheduled_minutes_header']
+EXTRA=['model_source','minutes_header','scheduled_minutes_header','registration_raw']
 
 def records(rows):
     result=[]

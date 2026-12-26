@@ -1,9 +1,9 @@
 {
   "name": "flight-atlas",
-  "version": "0.1.3",
-  "description": "Local flight passport and statistics from Umetrip export files.",
+  "version": "0.2.0",
+  "description": "Local flight passports, statistics and annual globe videos from Umetrip records.",
   "author": {"name": "FlightAtlas contributors"},
   "license": "MIT",
   "skills": "./skills/",
-  "interface": {"displayName": "FlightAtlas", "shortDescription": "从航旅纵横表格生成本地飞行护照与统计报告", "brandColor": "#122478", "category": "Productivity"}
+  "interface": {"displayName": "FlightAtlas", "shortDescription": "本地生成飞行护照、统计报告和年度飞行回顾视频", "brandColor": "#122478", "category": "Productivity"}
 }

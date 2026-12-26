@@ -1,0 +1,27 @@
+仅抄录原页，不要运行程序、推算、换算或补全数据。
+请只从本人 {{YEAR}} 年的年度飞行盘点中，一次提取以下信息。请在本轮自行读完相关页面，统一返回一个 JSON，不要等我发送“继续”。页码仅供定位，页面变化时按主题查找。
+
+先核实页面年份。目标年份不可读或年份不符时只输出 null，不用其他年度的数据。模板仅表示结构，两处 year 填实际报告年份数字，缺少的整项直接填 null。
+
+格式硬性要求：
+- 模板键名逐字保留。第 5 至 8 项内部沿用原始键名、类型、顺序和空值，不翻译、不改写、不补键。
+- 必须使用英文半角双引号 `"`，字符串内换行必须转义为 `\n`。
+- 只输出一行合法紧凑 JSON，不要附加任何解释、表格、示例或代码块外文字。
+- 不要输出个人身份、票号、常客卡号、座位、票价或年龄段/出生年代标签。
+
+提取规则：
+1. percentile（年度飞行总里程百分位）：优先核对年度汇总页（如第 19 页“超全国用户 X%”），仅抄录“飞行总里程 / 飞行里程”这一项的百分位（不要抄录城市数、航司数、时长、机型或飞行次数百分位；排除涉及年龄段标签如“00后”或戏谑文案如“陆地碳基生物”）。若原页同时给出当年总公里数，填入 current_distance_km；value 填百分数的数字部分，metric 填指标原文，population 填比较人群。若原页写明了正式比较人群（如“全国用户”“用户”“航旅用户”）就原样抄录，未写明则填 null；缺少数值则整体设为 null。
+2. max_temp_diff（最大温差）：仅在原报告直接关联到唯一一次航班（完整日期 YYYY-MM-DD 和航班号，如有起降机场三字码一并保留）时抄录，value_c 填纯数字。无法唯一匹配航班则设为 null。
+3. waiting_record 只取本人 LONG_WAIT（超长待机）或原页明确标出的最长候机。仅在日期和航班号能唯一定位时填写。text 只抄本人标题，minutes 只抄本人对应的结构化分钟数。仅有标题时保留标题，minutes 填 null。不得用其他用户的对照时长、机上等待、中转或延误代替，不对故事排序。
+4. yoy（同比数据）：优先核对年度汇总页（如第 19 页），抄录上一年年份、原页展示的当年总飞行次数与总公里数，以及与去年的差值/增长原文。无需猜测内部里程口径名称，交由本地核验。找不到则设为 null。
+
+第 5 至 7 项请从“年度延误与候机报告”（通常第 10 页）抄录，不要拆成多轮。
+5. delaySummary 保留完整数组，包括所有 segments、编号、原文和 tone。保留延误次数、同比、累计时长和比较文案，不将延误排名填入里程百分位。
+6. waitingSummary 保留完整对象，包括 totalWaitingMinutes、averageWaitingMinutes、百分位、moreLabel 和 hasMoreStories。不要反推统计航班数。
+7. waitingStories 按原顺序抄录本页返回的全部故事，包括编号、日期、航班号、城市、标题和说明。保留编号中的机场代码与原始比较文案。即使与第 3 项重复也保留。不要从编号拆出字段，不把精选故事当作逐航班明细。
+8. flytiReq 从年度统计页（通常第 18 或 19 页）读取一次。只保留出发准点已知数和准点率（depOntimeKnownCount、depOntimeRatio 或原页对应键）、abnormalWeatherRatio、redEyeRatio、bridgeRatio、walkAvgMin，以及 indicators 中的 buyAdvanceTakeoffPercent、securityAdvanceTakeoffPercent、boardAdvanceTakeoffPercent、waitMinPercent、flightCountPercent、flownMileagePercent、continuousFlyDayCount、continuousFlyWeekCount、multiFlightDay。保留原始精度，不换算百分比，不解释指标。没有这些字段则整项填 null。
+
+严格排除：长航迹数组、高度数组、沿途景点、航班评分、铁路/火车记录、应用使用记录。不要推测、换算或补全缺失值。
+
+只填原页明确提供的字段。flight 保留航班号前导零，departure 和 arrival 只填机场三字码。模板中的缺项填 JSON null。原页明确返回的空数组保留 []。
+{"year":null,"source":"年度盘点","percentile":{"year":null,"metric":null,"population":null,"value":null,"current_distance_km":null,"page":null,"text":null},"max_temp_diff":{"date":null,"flight":null,"departure":null,"arrival":null,"value_c":null,"text":null},"waiting_record":{"date":null,"flight":null,"departure":null,"arrival":null,"minutes":null,"text":null},"yoy":{"previous_year":null,"current_flights":null,"current_distance_km":null,"flights_delta":null,"distance_km_delta":null,"page":null,"text":null},"delaySummary":null,"waitingSummary":null,"waitingStories":null,"flytiReq":null}

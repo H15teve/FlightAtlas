@@ -1,0 +1,7 @@
+interface:
+  display_name: "Flight Atlas 飞行视频"
+  short_description: "将航旅纵横或本地历史生成带动态昼夜、年度彩蛋和排名的飞行回顾视频"
+  brand_color: "#122478"
+  default_prompt: "使用 $flight-video 生成年度飞行回顾。先复用我提供的记录，缺少记录时给我可直接发送的提取提示词。"
+policy:
+  allow_implicit_invocation: true

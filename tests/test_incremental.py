@@ -120,13 +120,12 @@ def test_shared_confirmation_survives_snapshot_and_increment(tmp_path):
     assert audit['added_count']==1 and loaded[0]['flight']=='CA0010'
     assert loaded[0]['operating_flight']=='MF0001' and loaded[0]['carrier']=='厦门航空'
 
-def test_prompt_changes_first_line_only_and_never_edits_template():
+def test_prompt_changes_dates_only_and_never_edits_template():
     original=TEMPLATE.read_bytes()
     result=build('2026-10-01','2026-10-31')
-    assert result.partition(b'\n')[2]==original.partition(b'\n')[2]
+    expected=original.decode().replace("最早","2026-10-01",1).replace("最新","2026-10-31",1)
+    assert result.decode().splitlines()==expected.splitlines()
     assert TEMPLATE.read_bytes()==original
-    first=result.partition(b'\n')[0].decode()
-    assert '2026年10月1日至2026年10月31日' in first and '仅指此范围' in first
     with pytest.raises(ValueError):build('2026-11-01','2026-10-01')
 
 def test_merge_cli_conflict_gate_and_paths(tmp_path):

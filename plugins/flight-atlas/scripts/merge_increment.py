@@ -7,7 +7,7 @@ from history import merge,snapshot
 
 def run(args):
     history=Path(args.history).resolve();incoming=Path(args.input).resolve()
-    if incoming.suffix.lower() not in ['.csv','.tsv']:raise ValueError('增量主输入需要小横CSV/TSV，APP XLS仅作辅助印证')
+    if incoming.suffix.lower() not in ['.csv','.tsv']:raise ValueError('增量主输入需要千穰助手CSV/TSV，APP XLS仅作辅助印证')
     before={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in [history,incoming]}
     config={};config_path=None
     if args.config:

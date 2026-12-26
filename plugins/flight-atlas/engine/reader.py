@@ -14,6 +14,7 @@ HEADERS={
  'arrival_time':['实际降落','实际到达时间','到达时间','降落时间','arrival_time'],
  'scheduled_departure':['表定出发','表定起飞','scheduled_departure'],
  'scheduled_arrival':['表定到达','scheduled_arrival'],
+ 'actual_departure_date':['实际起飞日期','actual_departure_date'],
  'arrival_date':['到达日期','arrival_date'],
  'distance':['飞行里程','里程(公里)','里程','里程数','距离','飞行距离','distance','distance_km'],
  'registration':['飞机注册号','注册号','飞机编号','机号','registration','tail_number'],
@@ -42,12 +43,19 @@ def date_text(x):
         except ValueError:pass
     if re.fullmatch(r'\d{4}-\d{1,2}-\d{1,2}',text):return dt.date(*map(int,text.split('-'))).isoformat()
     return text
+REGISTRATION_PLACEHOLDERS={'NONE','NAN','—','-','--','N/A','NA','NULL','UNKNOWN','未知','未记录','TBD','待定','?','/'}
 def registration(x):
-    s=re.sub(r'\s','',str(x or '')).upper()
-    if s in ['NONE','NAN','—','-']:return ''
+    raw=str(x or '').strip()
+    s=re.sub(r'\s','',raw).upper()
+    if not s or s in REGISTRATION_PLACEHOLDERS:return ''
     if re.fullmatch('B[A-Z0-9]{4}',s):s='B-'+s[1:]
     if s and not re.fullmatch('[A-Z0-9]+(?:-[A-Z0-9]+)?',s):raise ValueError('注册号格式无效')
     return s
+def registration_raw(x):
+    raw=str(x or '').strip()
+    s=re.sub(r'\s','',raw).upper()
+    if not s or s in REGISTRATION_PLACEHOLDERS:return ''
+    return raw
 
 def codeshare_flag(value):
     if value is None or str(value).strip() in ['', '-', '—', '--']:return None
@@ -156,12 +164,14 @@ def read_flights(path,mapping=None):
         rows=[];warnings=[]
         for n,record in enumerate(value['records'],1):
             if not isinstance(record,dict):raise ValueError('历史航段需为对象')
-            safe={k:v for k,v in record.items() if k in HEADERS or k in ['model_source','minutes_header','scheduled_minutes_header']}
+            safe={k:v for k,v in record.items() if k in HEADERS or k in ['model_source','minutes_header','scheduled_minutes_header','registration_raw']}
             if any(isinstance(v,(dict,list)) for v in safe.values()):raise ValueError('历史航段字段需标量')
             reason=excluded(safe)
             if reason:warnings.append({'row':n,'reason':reason});continue
             if not all(safe.get(k) for k in ['flight','departure','arrival']):raise ValueError('历史航段缺少航班号或机场')
+            if 'actual_departure_date' in safe:safe['actual_departure_date']=date_text(safe['actual_departure_date'])
             safe['date']=date_text(safe.get('date'));safe['arrival_date']=date_text(safe.get('arrival_date'));safe['delivery']=date_text(safe.get('delivery'))
+            safe['registration_raw']=registration_raw(safe.get('registration_raw') or safe.get('registration'))
             safe['registration']=registration(safe.get('registration'));safe['model_source']=str(safe.get('model_source') or safe.get('model') or '')
             safe['model']=normalize_model(safe.get('model'));safe['codeshare']=codeshare_flag(safe.get('codeshare'))
             safe['carrier']=str(safe.get('carrier') or safe.get('marketing') or '未记录').strip();safe['row']=n
@@ -189,7 +199,8 @@ def read_flights(path,mapping=None):
                 safe['codeshare']=codeshare_flag(safe.get('codeshare'))
                 if 'minutes' in found:safe['minutes_header']=str(raw[found['minutes']])
                 if 'scheduled_minutes' in found:safe['scheduled_minutes_header']=str(raw[found['scheduled_minutes']])
-                safe.update({'row':n,'date':date_text(safe.get('date')),'arrival_date':date_text(safe.get('arrival_date')),'delivery':date_text(safe.get('delivery')),'registration':registration(safe.get('registration')),'model':normalize_model(safe.get('model'))})
+                if 'actual_departure_date' in safe:safe['actual_departure_date']=date_text(safe['actual_departure_date'])
+                safe.update({'row':n,'date':date_text(safe.get('date')),'arrival_date':date_text(safe.get('arrival_date')),'delivery':date_text(safe.get('delivery')),'registration_raw':registration_raw(safe.get('registration')),'registration':registration(safe.get('registration')),'model':normalize_model(safe.get('model'))})
                 if 'PCF' in safe['model_source'].upper():warnings.append({'row':n,'reason':'原表机型含货运转换标记；仅归并型号，不作为历史执飞或退出客运证据'})
                 if not safe.get('carrier'):warnings.append({'row':n,'reason':'承运人未提供，使用原表航司；未核验共享航班' if safe.get('marketing') else '承运航司字段未提供；保持未知，后续仅按显式配置识别'})
                 safe['carrier']=str(safe.get('carrier') or safe.get('marketing') or '未记录').strip()

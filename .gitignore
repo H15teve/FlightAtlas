@@ -14,3 +14,7 @@ reports/
 flight-history.json
 report-config.json
 increment-audit.json
+/outputs/
+video-audit.json
+weather-cache*.json
+annual-report*.json

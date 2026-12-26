@@ -7,21 +7,16 @@ from build import BASE
 ROOT=BASE.parents[1]
 REF=BASE/'skills/flight-report/references'
 
-def test_user_tutorial_and_packaged_prompt_match_and_preserve_non_duration_text():
+def test_user_tutorial_and_packaged_prompt_match_and_use_v3():
     prompt=(REF/'extraction-prompt.txt').read_text(encoding='utf-8').strip()
     tutorial=(BASE/'docs/data-extraction.md').read_text(encoding='utf-8')
     block=tutorial.split('<!-- extraction-prompt:start -->')[1].split('<!-- extraction-prompt:end -->')[0]
     embedded=block.split('```text\n')[1].rsplit('```',1)[0].strip()
     assert embedded==prompt
-    unchanged='\n'.join(line for line in prompt.splitlines() if not line.startswith(('- 表定飞行时长','- 实际飞行时长','所有时间字段')))
-    # Original user prompt except the two duration calculations and duration format.
-    assert hashlib.sha256(unchanged.encode()).hexdigest()=='7272ae69571a6a40a63dfefcfa359058d9053e696d6eb5172e19a18a26d91533'
-    assert all(example in prompt for example in ['2小时30分','0小时35分','2小时0分'])
-    header=next(line for line in prompt.splitlines() if line.startswith('日期,航班号,'))
-    assert len(next(csv.reader([header])))==19
-    for line in prompt.splitlines():
-        if line.startswith(('- 表定飞行时长','- 实际飞行时长')):
-            assert all(term in line for term in ['完整日期','夏令时','UTC','Python','禁止猜测'])
+    assert prompt==(REF/'qianrang-v3/00-首次全量.txt').read_text('utf8').strip()
+    assert "不要运行命令" in prompt and "Python" not in prompt
+    assert [len(x.split("\t")) for x in prompt.splitlines() if x.startswith("行程项编号\t")]==[15,17]
+    assert len(list((REF/'qianrang-v3').glob("*.txt")))==8
 
 def test_onboarding_local_links_and_tutorial_assets():
     for document in [ROOT/'README.md',*sorted((BASE/'docs').glob('*.md')),REF/'data-extraction.md',REF/'first-run.md',REF/'input-and-options.md']:

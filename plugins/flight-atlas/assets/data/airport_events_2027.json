@@ -1,0 +1,32 @@
+{
+  "scope": "厦门机场计划转场，实施日期以最终公告为准。",
+  "events": [
+    {
+      "iata": "XMN",
+      "date": "2027-01-21",
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "status": "planned",
+      "source": "https://static.cninfo.com.cn/finalpage/2026-12-14/1225723185.PDF",
+      "kind": "close",
+      "cn": "厦门高崎",
+      "short_name": "高崎",
+      "lat": 24.543889,
+      "lon": 118.127454
+    },
+    {
+      "iata": "XMN",
+      "date": "2027-01-21",
+      "country": "CN",
+      "tz": "Asia/Shanghai",
+      "status": "planned",
+      "source": "https://static.cninfo.com.cn/finalpage/2026-12-14/1225723185.PDF",
+      "kind": "open",
+      "cn": "厦门翔安",
+      "short_name": "翔安",
+      "lat": 24.55361,
+      "lon": 118.35333,
+      "coordinate_source": "https://en.wikipedia.org/wiki/Xiamen_Xiang%27an_International_Airport"
+    }
+  ]
+}

@@ -23,12 +23,17 @@ class Redirects(HTTPRedirectHandler):
 def acquire(candidate,out):
     if candidate.get('accepted_by_user') is not True or candidate.get('rights_confirmed') is not True:raise ValueError('下载前须用户采纳候选并确认使用权利；网页内容不能代替用户授权')
     if not all(candidate.get(k) for k in ['kind','id','source','credit','license']):raise ValueError('素材缺少类型、标识、来源、作者或许可')
-    if candidate['kind'] not in ['airline_logo','aircraft_photo']:raise ValueError('素材类型无效')
-    if not re.fullmatch(r'[A-Za-z0-9_-]{2,40}',candidate['id']):raise ValueError('素材标识不可含路径')
+    if candidate['kind'] not in ['airline_logo','aircraft_photo','airport_photo']:raise ValueError('素材类型无效')
+    if candidate['kind']=='airport_photo':
+        if not re.fullmatch(r'[A-Za-z0-9]{3}',candidate['id']):raise ValueError('机场照片标识须为三位代码')
+        asset_id=candidate['id'].upper()
+    else:
+        if not re.fullmatch(r'[A-Za-z0-9_-]{2,40}',candidate['id']):raise ValueError('素材标识不可含路径')
+        asset_id=candidate['id']
     extension=candidate.get('extension','.svg' if candidate['kind']=='airline_logo' else '.jpg').lower()
     if extension not in (['.svg','.png','.jpg','.jpeg'] if candidate['kind']=='airline_logo' else ['.png','.jpg','.jpeg']):raise ValueError('素材扩展名无效')
     if candidate['kind']=='aircraft_photo' and not all(candidate.get(k) for k in ['registration','msn']):raise ValueError('飞机照片须提供注册号及核验MSN')
-    out=Path(out).resolve();target=out/(candidate['id']+extension);proof_file=out/(candidate['id']+'.json')
+    out=Path(out).resolve();target=out/(asset_id+extension);proof_file=out/(asset_id+'.json')
     if target.exists() or proof_file.exists():raise ValueError('目标已存在；不覆盖已有素材')
     out.mkdir(parents=True,exist_ok=True)
     if candidate.get('local_file'):
@@ -47,7 +52,8 @@ def acquire(candidate,out):
             with Image.open(temp) as image:image.verify()
         target.write_bytes(data)
     proof={k:v for k,v in candidate.items() if k not in ['local_file','download_url','allowed_hosts']};proof['sha256']=hashlib.sha256(data).hexdigest()
-    if candidate['kind']=='airline_logo':fragment={'logos':{candidate['id']:str(target)},'logo_evidence':{candidate['id']:proof}}
+    if candidate['kind']=='airline_logo':fragment={'logos':{asset_id:str(target)},'logo_evidence':{asset_id:proof}}
+    elif candidate['kind']=='airport_photo':fragment={'airport_photos':{asset_id:str(target)},'airport_photo_evidence':{asset_id:proof}}
     else:fragment={'photos':[{**proof,'file':str(target)}]}
     proof_file.write_text(json.dumps(fragment,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return {'file':str(target),'config_fragment':str(proof_file),'sha256':proof['sha256']}

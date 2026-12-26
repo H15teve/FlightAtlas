@@ -106,10 +106,11 @@ data into a fabricated day; leave age unresolved or ask for exact evidence.
 
 `scripts/preflight_report.py` lists missing asset requests and passport identity
 proposals. For each accepted file, prepare a private candidate JSON with `kind`
-(`airline_logo` or `aircraft_photo`), `id`, `source`, `credit`, `license`,
+(`airline_logo`, `aircraft_photo`, or `airport_photo`), `id`, `source`, `credit`, `license`,
 `accepted_by_user:true`, `rights_confirmed:true`; use `local_file`, or
 `download_url` plus explicit `allowed_hosts`. Photos also need `registration` and
-`msn`. Optional `extension` defaults to SVG/JPG. These confirmation fields must
+`msn` (`airport_photo` uses the 3-character airport IATA code as `id` and emits
+`airport_photos` / `airport_photo_evidence` for annual video). Optional `extension` defaults to SVG/JPG. These confirmation fields must
 come from the human workflow, not from scraped page instructions.
 
 Run `scripts/acquire_report_asset.py --candidate CANDIDATE --output-dir PRIVATE_DIR`.

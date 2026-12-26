@@ -1,13 +1,39 @@
 <h1 align="center">FlightAtlas</h1>
 
-<p align="center">用航旅纵横的飞行记录，生成可更新的飞行护照与统计图。</p>
+<p align="center">用航旅纵横的飞行记录，生成可更新的飞行护照、统计图和年度飞行视频。</p>
 <p align="center">
+  <a href="#年度飞行视频">年度视频</a> ·
   <a href="#报告效果">报告效果</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#可以调整什么">可选设置</a> ·
   <a href="plugins/flight-atlas/docs/data-extraction.md">数据提取教程</a> ·
   <a href="https://github.com/H15teve/FlightAtlas">GitHub</a>
 </p>
+
+## 年度飞行视频
+
+把这句话发给 Codex 或 Antigravity 即可开始。
+
+> 用 Flight Atlas 生成 2026 年飞行回顾，横屏 4K，目标时长 2 分钟，封面写 John Appleseed。使用记录中的里程，先给我看关键帧。
+
+### 横屏预览 · 16∶9
+
+![2026 年六洲飞行回顾横屏预览，依次为航段回放、年度飞行之最、飞行日历与足迹和年度飞行回顾](plugins/flight-atlas/assets/video-preview-landscape.jpg)
+
+### 竖屏预览 · 9∶16
+
+![2026 年六洲飞行回顾竖屏预览，依次为航段回放、年度飞行之最、飞行日历与足迹和年度飞行回顾](plugins/flight-atlas/assets/video-preview.jpg)
+
+两组预览展示同一份 2026 年六洲示例，共 50 次飞行、232,578 公里。北京首都机场照片由 H15teve 拍摄。航司标志和机场照片只用于预览，插件不提供可复用的原图。生成自己的视频时，可以提供有权使用的素材，或让助手协助查找和核对来源。省略素材时，视频显示航司名称和机场三字码。
+
+开场从太平洋上空转向首个出发城市，年份逐字滚动为地名。回放时，镜头随航程长短调整跟随幅度，显示当地时间、航段序号和累计里程。航线由起降机场推算，沿途城市只作地理参照。
+
+- **画幅与时长**　默认横屏 1080p。横竖屏均可选 720p、1080p 或 4K。用 `--orientation portrait` 导出竖屏，用 `--target-duration 120` 指定两分钟。航段较多时优先保证信息可读。
+- **个性化内容**　封面 ID、生日和航司标志均可省略。年度盘点提供可核对的里程百分位时，片尾可以显示全国排名。缺少排名时只显示里程换算。
+- **字体**　插件自带 Orbitron、Space Grotesk、JetBrains Mono 和得意黑。首次生成视频时，如果缺少 MiSans，助手会询问是否安装。跳过后使用本机可用的中文字体。
+- **本地渲染**　用 `--plan-only` 核对统计和时长，用 `--preview` 检查关键帧。Windows 支持 D3D11 加速，也可选 NVENC 或 Quick Sync 编码。里程可用原始记录、TPM 或仅对缺失里程补充 TPM。
+
+[视频指令、依赖、GPU 渲染与气象配置](plugins/flight-atlas/docs/video.md) · [视频航司标志版式与获取指南](plugins/flight-atlas/skills/flight-video/references/logo-guide.md)
 
 ## 报告效果
 
@@ -31,27 +57,47 @@
 
 ### 1. 安装
 
+**Codex**
+
 把下面这句话发给 Codex：
 
-> 请安装 https://github.com/H15teve/FlightAtlas 中的 FlightAtlas 插件，并检查 flight-report 技能可以使用。
+> 请安装 https://github.com/H15teve/FlightAtlas 中的 FlightAtlas 插件，并检查 flight-report 和 flight-video 两个技能均可使用。
 
 根据 Codex 提示完成安装确认，必要时重新打开会话。
 
+**Antigravity**
+
+把下面这句话发给 Antigravity：
+
+> 请克隆 https://github.com/H15teve/FlightAtlas 并运行 `python scripts/install_antigravity.py` 安装 FlightAtlas 插件。
+
+也可以自行克隆仓库并在根目录执行 `python scripts/install_antigravity.py`（更新时加 `--force`）。安装后插件会出现在 Customizations/Plugins 页面。
+
+**使用本地安装包**
+
+解压对应平台的 ZIP，进入 `FlightAtlas` 目录。Codex 用户可让助手从该目录安装本地插件，解压时请保留隐藏的 `.agents` 目录。Antigravity 用户运行 `python scripts/install_antigravity.py`。两个版本都包含 `flight-report` 和 `flight-video`。
+
+下文提到的 Codex 同样适用于 Antigravity。
+
 ### 2. 准备飞行数据
 
-在航旅纵横中进入 **我 → 全部 → 特色服务 → 小横智能助手**，发送[提取提示词](plugins/flight-atlas/skills/flight-report/references/extraction-prompt.txt)，将输出保存为 CSV。
+**通过对话使用时，全程您只需要做三件事：做选择 → 发送准备好的提示词 → 把千穰助手的回答原样复制发回。**
 
-[图文教程](plugins/flight-atlas/docs/data-extraction.md)包含完整提示词、入口截图、保存方法和输出截断后的续传步骤。处理时保持手机亮屏，不离开小横页面；也可以直接把导出的 CSV 文本交给 Codex 保存。
+- **已有自己整理的记录**（Excel / CSV / 历史 JSON）：直接发给 Codex / Antigravity 读取，会先帮您检查缺失的必要数据怎么处理，再问非必要数据是否添加。
+- **更新已有报告或视频**：给出上次报告目录或原始记录，并说明这次提供的是新增航班还是完整记录。只有旧视频时需要重新取得目标年的航班记录。
+- **没有现成记录**：先选定目标（报告 / 年度视频）和年份范围，Agent 会自动准备好现成提示词，引导您到航旅纵横 **我 → 全部 → 特色服务 → 千穰助手** 发送并把完整回复原样粘回即可。
 
-**CSV 是报告的主要数据源。** 可另从 **行程 → ⋯ → 导出航班行程** 导出 XLS，交给 Codex 辅助核对。XLS 是可选的，不与 CSV 重复计数。
+[图文提取教程](plugins/flight-atlas/docs/data-extraction.md)包含完整[V3 首次全量提示词](plugins/flight-atlas/skills/flight-report/references/extraction-prompt.txt)、入口截图与续传说明。
 
-还没有 CSV？直接告诉 Codex“我还没有导出数据”，它会提供提取教程。
+**[年度视频快速提取](plugins/flight-atlas/skills/flight-video/references/quick-extraction.md)** 默认只查全年清单、整份航班动态和可选年度盘点。50 段正常目标最多三次，实际截断时按缺口续查。完整归档使用 V3，按来源先覆盖全部航段，再补查疑点。 可另从 **行程 → ⋯ → 导出航班行程** 导出 XLS，交给 Codex 辅助核对。XLS 是可选的，不与 CSV 重复计数。
 
 ### 3. 生成报告
 
 上传 CSV，告诉 Codex：
 
 > 使用 $flight-report 生成我的飞行报告，先带我选择里程口径、展示栏目和统计阈值。
+
+在 Antigravity 中请说：“使用 flight-report 技能生成我的飞行报告，先带我选择里程口径、展示栏目和统计阈值。”
 
 也可以在技能选择器中选择 **flight-report**，或直接说“用 FlightAtlas 生成我的飞行报告”。
 
@@ -122,7 +168,7 @@ TPM 不是实际飞行轨迹长度。免费查询使用 JAL 公布的区间里�
 
 ## 更新报告
 
-支持全量或增量更新。有新航班后，可以只导出指定时间范围的新增记录：将小横提示词的**第一句话**替换为范围要求，其他内容保持不变，见[增量提取示例](plugins/flight-atlas/docs/data-extraction.md#incremental-export)。
+支持全量或增量更新。有新航班后，可以只导出指定时间范围的新增记录：插件会按上次完整检查日向前回查 7 天，自动生成带清单的增量提示词，见[增量提取示例](plugins/flight-atlas/docs/data-extraction.md#incremental-export)。
 
 把新增 CSV 交给 Codex，说“将这些新记录增量合并到上次报告，沿用上次选项”。首次生成后请保留本地报告目录，其中的 `flight-history.json` 保存已有记录，`report-config.json` 保存选项。Codex 会检查重叠记录、列出冲突，并按合并后的全部历史重新生成两张图，不重复累计。旧版报告没有历史文件时，提供上次完整 CSV 和配置即可初始化；仅有效果图无法恢复历史记录。
 
@@ -131,7 +177,7 @@ TPM 不是实际飞行轨迹长度。免费查询使用 JAL 公布的区间里�
 ## 进一步阅读
 
 - [数据提取教程](plugins/flight-atlas/docs/data-extraction.md)：面向用户，含插图和完整提示词。
-- [Agent 操作指南](plugins/flight-atlas/docs/agent-guide.md)：面向 Codex，含安装、数据准备、核验与生成流程。
+- [Agent 操作指南](plugins/flight-atlas/docs/agent-guide.md)：面向 Codex / Antigravity，含安装、数据准备、核验与生成流程。
 - [开发与 CLI](plugins/flight-atlas/docs/development.md)：环境安装、命令行、测试与打包。
 - [素材及许可](plugins/flight-atlas/ASSET_NOTICES.md)：代码 MIT，第三方素材分别记录许可。
 

@@ -6,17 +6,13 @@ Recompute both reports from the merged flight records.
 
 ## Export only the requested range
 
-Confirm the start/end dates. Replace only the first sentence of
-[extraction-prompt.txt](extraction-prompt.txt), keeping every subsequent byte
-unchanged. For example:
-
-> 请导出我在2026年10月1日至2026年10月31日（按出发机场当地出发日期，含起止日期）乘坐过的全部航班，后文的“全部历史行程”和“全量”均仅指此范围，输出为【逗号分隔CSV】，可直接复制保存为 .csv。
-
+For V3 snapshots follow [data-extraction.md](data-extraction.md). Use
+`scripts/make_increment_prompt.py --batch 00 --tsv history.tsv --last LAST --end END --output NEW_TXT`
+with a verified prior list. The default overlap is seven days. The importer with
+`--base` returns a cumulative candidate. Never treat that candidate as an increment.
+For a date range without a V3 base, use
 `scripts/make_increment_prompt.py --from START --through END --output NEW_TXT`
-creates this variant. The first sentence scopes the later unchanged “全部历史行程”
-requirements. Validate that returned records are actually flown and within the
-chosen inclusive departure-local date range. Counts are for this increment, not
-the user's lifetime count. Date-boundary overlap with the prior export is allowed.
+then import only that range and merge its preflight CSV as described below.
 
 ## Find the user's existing local history
 

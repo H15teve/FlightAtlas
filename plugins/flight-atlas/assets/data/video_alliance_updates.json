@@ -1,0 +1,42 @@
+[
+  {
+    "carrier": "中国国航",
+    "alliance": "星空联盟",
+    "from": "2026-10-04",
+    "through": "2026-12-24",
+    "checked_on": "2026-12-24",
+    "source": "https://m.airchina.com.cn/c/invoke/hzgy%40pg"
+  },
+  {
+    "carrier": "厦门航空",
+    "alliance": "天合联盟",
+    "from": "2026-10-04",
+    "through": "2026-12-24",
+    "checked_on": "2026-12-24",
+    "source": "https://www.xiamenair.com/zh-id/article-detail?articleLink=%2Fcms-i18n-ow%2Fcms-zh-id%2Fcontents%2F84894.json"
+  },
+  {
+    "carrier": "卡塔尔航空",
+    "alliance": "寰宇一家",
+    "from": "2013-10-30",
+    "through": "2026-12-24",
+    "checked_on": "2026-12-24",
+    "source": "https://www.oneworld.com/news/qatar-airways-to-join-oneworld-on-30-october-2013"
+  },
+  {
+    "carrier": "海南航空",
+    "alliance": "未加入三大联盟",
+    "from": "2026-10-04",
+    "through": "2026-12-24",
+    "checked_on": "2026-12-24",
+    "source": "https://m.airchina.com.cn/c/invoke/hzgy%40pg https://www.xiamenair.com/zh-id/article-detail?articleLink=%2Fcms-i18n-ow%2Fcms-zh-id%2Fcontents%2F84894.json https://www.oneworld.com/travel-benefits"
+  },
+  {
+    "carrier": "南方航空",
+    "alliance": "未加入三大联盟",
+    "from": "2026-10-04",
+    "through": "2026-12-24",
+    "checked_on": "2026-12-24",
+    "source": "https://m.airchina.com.cn/c/invoke/hzgy%40pg https://www.xiamenair.com/zh-id/article-detail?articleLink=%2Fcms-i18n-ow%2Fcms-zh-id%2Fcontents%2F84894.json https://www.oneworld.com/travel-benefits"
+  }
+]

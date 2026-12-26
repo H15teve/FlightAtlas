@@ -38,16 +38,40 @@ def resolve_airport(value,aliases,airports):
     hits=[a for a in re.findall(r'(?<![A-Z])[A-Z]{3}(?![A-Z])',text) if a in airports]
     if len(set(hits))==1:return hits[0]
     raise ValueError('无法识别机场：'+text+'；在配置airport_aliases补充名称与三字码。')
+def clock(x):
+    if isinstance(x,dt.datetime):return x.time()
+    if isinstance(x,dt.time):return x
+    if isinstance(x,(int,float)):
+        n=round((x%1)*1440);return dt.time(n//60%24,n%60)
+    if isinstance(x,str) and ':' in x:
+        m=re.search(r'(\d{1,2}):(\d{2})(?::(\d{2}))?',x)
+        if m:return dt.time(*[int(v or 0) for v in m.groups()])
+    return None
+
+def departure_timing(row):
+    """Return local day offset and signed delay in minutes, relative to schedule."""
+    actual = clock(row.get('departure_time'))
+    if actual is None:
+        return 0, None
+    fixed = row.get('actual_departure_date')
+    offset = 0
+    if fixed and fixed not in ('-', '--', '—'):
+        offset = (dt.date.fromisoformat(fixed) - dt.date.fromisoformat(row['date'])).days
+    else:
+        fixed = None
+    planned = clock(row.get('scheduled_departure'))
+    if planned is None:
+        return offset, None
+    delta = (actual.hour-planned.hour)*60 + actual.minute-planned.minute
+    if not fixed:
+        # Choose the date that puts the difference in [-60, 1380).
+        offset = -((delta + 60) // 1440)
+    return offset, delta + offset*1440
+
+def departure_offset(row):
+    return departure_timing(row)[0]
+
 def elapsed(row,registry,estimates):
-    def clock(x):
-        if isinstance(x,dt.datetime):return x.time()
-        if isinstance(x,dt.time):return x
-        if isinstance(x,(int,float)):
-            n=round((x%1)*1440);return dt.time(n//60%24,n%60)
-        if isinstance(x,str) and ':' in x:
-            m=re.search(r'(\d{1,2}):(\d{2})(?::(\d{2}))?',x)
-            if m:return dt.time(*[int(v or 0) for v in m.groups()])
-        return None
     explicit=row.get('minutes')
     if explicit is not None and str(explicit).strip() not in ['', '-', '—', '--']:
         text=str(explicit).strip()
@@ -78,8 +102,9 @@ def elapsed(row,registry,estimates):
             candidates={v for v in candidates if v.astimezone(tz).replace(tzinfo=None)==naive}
             if len(candidates)!=1:raise ValueError(f"行{row['row']}当地时间处于夏令时重复/不存在区间；需duration_minutes或核验UTC时刻。")
             return candidates.pop()
-        dep=local_time(date,ta,registry[a]['tz'])
-        fixed=row.get('arrival_date');days=[(dt.date.fromisoformat(fixed)-date).days] if fixed else range(-1,3)
+        offset=departure_offset(row)
+        dep=local_time(date+dt.timedelta(days=offset),ta,registry[a]['tz'])
+        fixed=row.get('arrival_date');days=[(dt.date.fromisoformat(fixed)-date).days] if fixed else range(offset-1,offset+3)
         candidates=[]
         for day in days:
             arr=local_time(date+dt.timedelta(days=day),tb,registry[b]['tz']);minutes=round((arr-dep).total_seconds()/60)
