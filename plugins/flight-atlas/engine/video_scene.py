@@ -728,8 +728,6 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
                                 ]
                             ],
                             "white",
-                            "#445065",
-                            width=3,
                         )
                         p_op = fade * ease(k_p / plane_fade) * ease((flight_dur - k_p) / plane_fade)
                         if p_op > 0.005:
@@ -1190,8 +1188,8 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
     mileage_width = min(455, mileage_sprite.shape[1] / 3)
     mileage_y = 216
     unit_y = mileage_y + mileage_sprite.shape[0] * mileage_width / mileage_sprite.shape[1] - 41
-    hours = f"{audit['minutes']/60:.1f}".removesuffix(".0")
-    metrics = [(len(rows), "次飞行"), (audit["countries"], "个国家和地区"), (audit["cities"], "座城市"), (hours, "小时")]
+    duration = audit["recap_duration"]
+    metrics = [(len(rows), "次飞行"), (audit["countries"], "个国家和地区"), (audit["cities"], "座城市"), (duration["value"], duration["unit"])]
 
     def hub_offsets(points, screen):
         # The final camera holds still. Anchor each label clear of points and earlier labels.
@@ -1629,8 +1627,6 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
                 ]
             ],
             "white",
-            "#445065",
-            width=4,
         )
         size = 156 if portrait else 120
         return np.ascontiguousarray(tile.resize((size, size), Image.Resampling.LANCZOS))

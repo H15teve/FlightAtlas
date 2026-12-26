@@ -269,6 +269,26 @@ def test_landing_light_outlasts_ring():
     assert landing_intensity(24) == 0
 
 
+@pytest.mark.parametrize("minutes, value", [(30, "0.5"), (1440, "24"), (11040, "184"), (8465, "141.1")])
+def test_total_hours_in_recap(minutes, value):
+    from video_plan import recap_duration
+    assert recap_duration(minutes) == {"value": value, "unit": "小时"}
+
+
+def test_city_alias_preserves_distinct_airports():
+    from video_plan import map_labels
+    row = dict(a="IST", b="SAW", dep="伊斯坦布尔", arr="伊斯坦布尔")
+    config = {"map_city_names": {"IST": "伊斯坦布尔", "SAW": "伊斯坦布尔"}}
+    map_labels([row], {"transfers": set()}, config)
+    assert row["departure_city"] == "伊斯坦布尔"
+    assert row["map_labels"] == ["伊斯坦布尔新机场", "伊斯坦布尔萨比哈"]
+    assert row["map_label_sources"] == ["multiple", "multiple"]
+    config["airport_display_names"] = {"IST": "自定义机场名"}
+    map_labels([row], {"transfers": set()}, config)
+    assert row["map_labels"][0] == "自定义机场名"
+    assert row["map_label_sources"][0] == "airport_display_names"
+
+
 def test_airport_labels_without_other_airports_in_year(tmp_path):
     records = [
         record(departure=a, arrival=b, flight=f"DEMO{i}")
@@ -1463,6 +1483,9 @@ def test_auto_follow_zoom_increases_with_distance():
         assert start[3] == pytest.approx(end[3])
         zooms.append(start[3] / mid[3])
     assert zooms[0] == 1
+    assert zooms[3] == pytest.approx((1180 / 640) ** auto_follow_strength(1500))
+    assert 1.39 < zooms[4] < 1.41  # 2200 km, formerly 1.52
+
     assert all(a < b for a, b in zip(zooms[:-2], zooms[1:]))
     assert zooms[-1] == zooms[-2] == pytest.approx(1180 / 640)
 

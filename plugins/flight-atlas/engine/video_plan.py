@@ -29,6 +29,7 @@ def intro_timeline():
 LAND = 16
 AUTO_FOLLOW_KM = 800
 FULL_FOLLOW_KM = 3000
+CRUISE_RADIUS, TERMINAL_RADIUS = 640, 1180
 PACE_SCALES = {"compact": 0.55, "normal": 1.0, "relaxed": 1.25}
 FULL = {"中国国航": "中国国际航空", "南方航空": "中国南方航空", "东方航空": "中国东方航空", "越捷航空": "越南越捷航空", "全日空航空": "全日本空输"}
 SIZES = {"720p": (1280, 720), "1080p": (1920, 1080), "4k": (3840, 2160)}
@@ -487,7 +488,7 @@ def follow_camera(a, b, p):
     lon, lat = degrees(atan2(y, x)), degrees(atan2(z, (x*x+y*y)**0.5))
     zoom = 1 - wave * wave
     tilt = min(26 + 9 * zoom, max(0, lat + 85))
-    return [lon, lat, tilt, 640 + 540 * zoom, 0, 675 - 50 * sin(2*pi*p), 320 + 44 * wave]
+    return [lon, lat, tilt, CRUISE_RADIUS + (TERMINAL_RADIUS - CRUISE_RADIUS) * zoom, 0, 675 - 50 * sin(2*pi*p), 320 + 44 * wave]
 
 
 def auto_follow_strength(km):
@@ -518,6 +519,13 @@ def segment_camera_state(row, loc, seg_index, p):
         # log space so the relative zoom varies smoothly across distances.
         target[0] = cam[0] + (target[0] - cam[0] + 180) % 360 - 180
         radius = cam[3] * (target[3] / cam[3]) ** weight
+        # Compress the zoom range around its geometric midpoint without
+        # changing pan, tilt, or timing. Taper to zero at 1500 and 3000 km.
+        medium = auto_follow_strength(1500)
+        if weight > medium:
+            t = (weight - medium) / (1 - medium)
+            reduction = 0.13 * 4 * t * (1 - t)
+            radius *= ((CRUISE_RADIUS * TERMINAL_RADIUS) ** 0.5 / target[3]) ** reduction
         cam = [a + (b - a) * weight for a, b in zip(cam, target)]
         cam[3] = radius
     front = _unit_vec(cam[0], cam[1] - cam[2])
@@ -1510,19 +1518,29 @@ def map_labels(rows, calendar, config):
     overrides = config.get("map_city_names", {})
     display = config.get("airport_display_names", {})
     for r in rows:
-        labels = []
+        labels, sources = [], []
         for key, field in (("a", "dep"), ("b", "arr")):
             code = r[key]
+            # A city alias must not collapse two airports into the same label.
             if code in calendar["transfers"]:
-                name = r[field]
+                name, source = r[field], "airport_calendar"
             elif code in names["multiple"]:
                 name = display.get(code, names["multiple"][code])
+                source = "airport_display_names" if code in display else "multiple"
                 if code not in config.get("airports", {}):
                     r[field] = name
+            elif code in overrides:
+                name, source = overrides[code], "map_city_names"
+            elif code in names["single"]:
+                name, source = names["single"][code], "single"
+            elif code in display:
+                name, source = display[code], "airport_display_names"
             else:
-                name = names["single"].get(code, display.get(code, r[field]))
-            labels.append(overrides.get(code, name))
+                name, source = r[field], "airport"
+            labels.append(name)
+            sources.append(source)
         r["map_labels"] = labels
+        r["map_label_sources"] = sources
         code = r["a"]
         r["departure_city"] = overrides.get(code) or names["departure_cities"].get(code) or names["single"].get(code) or labels[0] or code
 
@@ -1833,6 +1851,11 @@ def load_optional_annual_report(path, year, distance_mode, rows):
             warnings.append({"row": None, "reason": "可选年度报告同比口径不匹配（年份/范围/里程来源或总数），已跳过。"})
 
     return accepted, cues, warnings
+
+
+def recap_duration(minutes):
+    """Both orientations use total hours, regardless of language or number of days."""
+    return {"value": f"{minutes / 60:.1f}".removesuffix(".0"), "unit": "小时"}
 
 
 def plan(args):
@@ -2214,6 +2237,7 @@ def plan(args):
         "AVV": "MEL",
         **(c.get("city_codes") or {}),
     }
+    total_minutes = sum(r["minutes"] for r in rows)
     audit = dict(
         countries=len({v["country"] for v in ap.values()}),
         cities=len({city_codes.get(code, code) for code in ap}),
@@ -2225,7 +2249,8 @@ def plan(args):
         source=mode,
         flights=len(rows),
         distance_km=distance,
-        minutes=sum(r["minutes"] for r in rows),
+        minutes=total_minutes,
+        recap_duration=recap_duration(total_minutes),
         airports=len(loc),
         types=rows[-1]["types"],
         carriers=rows[-1]["carriers"],

@@ -5,6 +5,8 @@ description: Generate a local annual flight recap MP4 or preview from a FlightAt
 
 # Flight Atlas 年度视频
 
+使用插件原有脚本和版式。片尾第四项统一显示总小时数，最多一位小数，整数省略小数部分，标签固定为“小时”。不要换算成天数或添加 d、h。航迹和片尾地图共用机场标签，同城多机场要保留机场名，例如 IST 显示“伊斯坦布尔新机场”。开场仍显示城市名。仅在用户明确要求时指定机场别名，不要根据输入表格中的城市简称自动生成显示名配置。预检时核对 `video-audit.json` 中的 `recap_duration`、航段的 `map_labels` 和 `map_label_sources`。
+
 首次准备渲染时，如果用户没有指定中文字体，也没有明确跳过安装，先在插件根目录运行 `python engine/video_fonts.py`。若 MiSans Regular 或 Bold 显示 missing，询问「要安装 MiSans 以使用示例中的中文字体吗？也可以跳过，使用本机中文字体。」只在用户同意并接受[小米官方授权条款](https://hyperos.mi.com/font/download)后从官网获取，优先安装到当前用户，再次运行检测。用户也可以提供两个 TTF 文件，通过 `--font` 和 `--bold-font` 使用，无需安装。用户跳过后不重复询问。已有可用中文字体时继续渲染，不因缺少 MiSans 中断。
 
 从本技能目录向上两级找到插件根目录。先读 [视频参数与素材](../../docs/video.md)，调用该目录下的 `scripts/generate_video.py`。用户只要视频时跳过护照身份、签名和照片栏目。
