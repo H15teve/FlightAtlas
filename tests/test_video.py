@@ -1373,6 +1373,39 @@ def test_encode_bgm_command_and_no_bgm(tmp_path, monkeypatch):
         assert "-c:a" not in cmd_silent and "-af" not in cmd_silent and "-stream_loop" not in cmd_silent
 
 
+@pytest.mark.parametrize("portrait", [False, True])
+@pytest.mark.parametrize("count", [2, 128])
+def test_route_callout_ink_alignment(tmp_path, portrait, count):
+    from PIL import Image
+    from generate_video import font_paths
+    from video_fonts import make_label
+    from video_scene import route_callout_parts, ink_bounds
+
+    label = make_label(font_paths(args(tmp_path)), 2026)
+
+    def fit(text, size, color, bold, shadow, width):
+        sprite = label(text, size, color, bold, False, shadow)
+        if sprite.shape[1] > width * 3:
+            height = round(sprite.shape[0] * width * 3 / sprite.shape[1])
+            sprite = np.asarray(Image.fromarray(sprite).resize((width * 3, height)))
+        return sprite
+
+    parts = route_callout_parts(fit, "最常飞航线 · 并列", "HKG → PEK", count, "香港国际 → 北京首都", portrait)
+    boxes = []
+    for sprite, x, y in parts:
+        left, right, bottom = ink_bounds(sprite)
+        boxes.append((round(x * 3) + left, round(x * 3) + right, round(y * 3) + bottom))
+    title, *items, airports = boxes
+    route, digits, unit = sorted(items)
+    assert route[2] == digits[2] == unit[2]
+    assert route[1] < digits[0] and digits[1] < unit[0]
+    if portrait:
+        assert title[1] < route[0] and title[2] == route[2]
+        assert abs(sum(route[:2]) - sum(airports[:2])) <= 2
+    else:
+        assert title[1] == unit[1] == airports[1]
+
+
 def test_awards_top_airports_and_airport_photo(tmp_path):
     from types import SimpleNamespace
     from PIL import Image

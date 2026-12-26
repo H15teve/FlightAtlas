@@ -15,6 +15,44 @@ from video_plan import FPS, intro_timeline, FULL, LAND, ease, progress, route, s
 OUTRO_TITLE_SIZE = 46
 
 
+def ink_bounds(sprite):
+    """Left, right and bottom of light text in 3x pixels, excluding its shadow."""
+    y, x = np.nonzero((sprite[:, :, 0] > 110) & (sprite[:, :, 3] >= 128))
+    return int(x.min()), int(x.max()) + 1, int(y.max()) + 1
+
+
+def route_callout_parts(fit, title, route_text, count, airports, portrait):
+    """Anchor the visible glyphs after fitting, independent of font padding."""
+    gray, gold = "#b7cede", "#ffcc79"
+    parts = []
+
+    def place(text, size, color, bold, width, x, bottom, anchor):
+        sprite = fit(text, size, color, bold, True, width)
+        left, right, base = ink_bounds(sprite)
+        offset = {"l": left, "m": round((left + right) / 2), "r": right}[anchor]
+        parts.append((sprite, x - offset / 3, bottom - base / 3))
+        return (right - left) / 3
+
+    def place_count(size, right, bottom):
+        # The Chinese unit descends below the digits in some CJK fonts.
+        unit = place("次", size, gold, True, size + 12, right, bottom, "r")
+        gap = round(size * 0.34)
+        digits = place(str(count), size, gold, True, 142 - size - gap, right - unit - gap, bottom, "r")
+        return unit + gap + digits
+
+    if portrait:
+        place(title, 19, gray, True, 168, 61, 1182, "l")
+        place(route_text, 35, "#fffaf3", True, 230, 360, 1182, "m")
+        place_count(32, 656, 1182)
+        place(airports, 18, gray, False, 578, 360, 1219, "m")
+    else:
+        place(title, 16, gray, False, 360, 1220, 18, "r")
+        count_width = place_count(23, 1220, 54)
+        place(route_text, 26, "#fffaf3", True, 230, 1220 - count_width - 18, 54, "r")
+        place(airports, 15, gray, False, 360, 1220, 81, "r")
+    return parts
+
+
 def vec(lon, lat):
     a, b = radians(lon), radians(lat)
     return (cos(a) * cos(b), sin(a) * cos(b), sin(b))
@@ -241,8 +279,6 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
     }
     full = {**FULL, **plan["config"].get("airline_display_names", {})}
     cities = {"KTI": "金边德崇", **plan["config"].get("airport_display_names", {})}
-    period = rows[0]["date"][5:].replace("-", ".") + " — " + rows[-1]["date"][5:].replace("-", ".")
-    total_text = f"{audit['distance_km']:,} km"
     source = {"export": "累计里程", "tpm": "TPM", "export-then-tpm": "累计里程"}[audit["source"]]
     pts = {k: np.array(vec(*v)) for k, v in loc.items()}
     paths = []
@@ -453,11 +489,6 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
     total_label = f"/ {len(rows)}"
     counter_right = 1240 - label(total_label, 21, "#d3deed", True, False).shape[1] / 3 - 4
 
-    def ink_bounds(sprite):
-        # Ignore the dark drop shadow and antialiasing fringe on light counter glyphs.
-        y, x = np.nonzero((sprite[:, :, 0] > 110) & (sprite[:, :, 3] >= 128))
-        return int(x.min()), int(x.max()) + 1, int(y.max()) + 1
-
     @lru_cache(64)
     def portrait_counter_parts(current, distance_size):
         atlas, _, offset = counter_atlas(distance_size, "#ffffff", True, (" km",))
@@ -638,6 +669,10 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         canvas.alpha_composite(Image.fromarray(lbl), (cx, cy))
         return np.ascontiguousarray(canvas)
 
+    # The three closing chapters share the same year and CJK bold face.
+    chapter_year = (str(year), 26, "#ffc36b", 2)
+    chapter_wordmark = ("F L I G H T    A T L A S", 14, "#ffc36b", True)
+
     def awards(end, line, fade_out, aw_len=164):
         sc = min(1.0, max(0.4, aw_len / 164.0))
         op = ease(end / max(8, round(22 * sc))) * fade_out
@@ -649,7 +684,7 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
 
         g = "#ffcc79"
         gray = "#b7cede"
-        lineitem(59, 72, f"FLIGHT ATLAS     /     {year}", 17, g)
+        lineitem(60, 68, *chapter_year)
         lineitem(58, 115, "年度飞行之最", OUTRO_TITLE_SIZE)
         for y in (218, 352, 486, 620):
             paste(divider, 62, y, op)
@@ -681,9 +716,7 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
                 tx(658, y + 34 + 10 * (1 - alpha), f"{count} 次" if count else "—", 22, g, True, "r", alpha, width=105)
             else:
                 lineitem(437, y + 34, f"{count} 次" if count else "—", 22, g, delay=delay, width=75)
-        lineitem(
-            60, 646, f"{period}      /      {len(rows)} 次飞行      /      {total_text}", 15, gray, False, 18
-        )
+        lineitem(61, wordmark_y, *chapter_wordmark, delay=18)
         # Parade of N small aircraft (capped at 12) flying sequentially along the winning route a -> b
         fade = ease((end - 18 * sc) / max(7, round(15 * sc))) * fade_out
         if fade > 0.001:
@@ -777,23 +810,19 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
 
         # Winning route count callout on the right map area (auto-flip corner to avoid endpoint labels)
         if fade > 0.001:
-            rx = 1224
             near_top_right = any(float(line[k, 0]) > 860 and float(line[k, 1]) < 195 for k in (0, 150))
             ry = 580 if near_top_right else 72
-            rt_title = "最常飞航线" + (" · 并列" if len(tops[2]) > 1 else "")
-            cnt_s = f"{top_pair[1]} 次"
             if portrait:
                 paste_shade(route_footer, 1060, fade)
-                tx(60, 1160, rt_title, 19, gray, True, opacity=fade, width=195)
-                tx(360, 1151, f"{a} → {b}", 32, "#fffaf3", True, "m", fade, width=230)
-                tx(660, 1151, cnt_s, 32, g, True, "r", fade, width=142)
-                tx(360, 1200, f"{city[a]} → {city[b]}", 18, gray, False, "m", fade, width=578)
-                return
-            cnt_w = label(cnt_s, 23, g, True, False, True).shape[1] / 3.0
-            tx(rx, ry, rt_title, 16, gray, False, "r", fade)
-            tx(rx, ry + 30, cnt_s, 23, g, True, "r", fade)
-            tx(rx - cnt_w - 14, ry + 30, f"{a} → {b}", 23, "#fffaf3", True, "r", fade)
-            tx(rx, ry + 64, f"{city[a]} → {city[b]}", 15, gray, False, "r", fade, width=360)
+            for sprite, x, y in winning_route():
+                paste(sprite, x, y if portrait else ry + y, fade)
+
+    @lru_cache(1)
+    def winning_route():
+        a, b = top_pair[0]
+        title = "最常飞航线" + (" · 并列" if len(tops[2]) > 1 else "")
+        return route_callout_parts(fitted_label, title, f"{a} → {b}", top_pair[1],
+                                   f"{city[a]} → {city[b]}", portrait)
 
     if portrait:
         route_footer = vertical_shade(220, 0, 112, 217)
@@ -1280,7 +1309,7 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
             return
         if portrait:
             paste_shade(panel, 0, panel_op)
-        tx(60, 68 + 6 * (1 - fade_in), str(year), 26, amber, 2, opacity=panel_op, outline=False)
+        tx(60, 68 + 6 * (1 - fade_in), *chapter_year, opacity=panel_op, outline=False)
         tx(58, 115 + 6 * (1 - fade_in), "飞行日历与足迹", OUTRO_TITLE_SIZE, white, True, opacity=panel_op, outline=False)
 
         # Count lit flight days smoothly across the 12-month sweep
@@ -1336,7 +1365,7 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
                 paste(b_ov, cal_grid_x + bx, cal_grid_y + by, b_op)
 
         if not portrait:
-            tx(61, wordmark_y, "F L I G H T    A T L A S", 14, amber, True, opacity=fade_in, outline=False)
+            tx(61, wordmark_y, *chapter_wordmark, opacity=fade_in, outline=False)
 
         # Synchronized front-hemisphere airport lights (never blink again once lit)
         for i, point, code in hubs:
@@ -1381,7 +1410,7 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
                 outline=False,
             )
 
-        item(60, 68, str(year), 26, amber, 2)
+        item(60, 68, *chapter_year)
         item(58, 115, "年度飞行回顾", OUTRO_TITLE_SIZE)
         item(54, mileage_y, mileage_text, 108, white, 2, 455, 4)
         item(63 + mileage_width, unit_y, "公里", 25, white, True, 70, 4)
@@ -1408,7 +1437,7 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
             anchor="m" if portrait else "l",
         )
         # Only the landscape calendar carries the wordmark into the recap.
-        wm_sprite = label("F L I G H T    A T L A S", 14, amber, True, False)
+        wm_sprite = label(*chapter_wordmark, False)
         paste(wm_sprite, 61, wordmark_y, 1.0 if cal_enabled and not portrait else op)
         # Soft front-hemisphere fade-in as airports rotate onto the visible side (never fakes landing)
         points = [
