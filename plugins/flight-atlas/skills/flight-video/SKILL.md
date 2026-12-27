@@ -11,6 +11,8 @@ description: Generate a local annual flight recap MP4 or preview from a FlightAt
 
 从本技能目录向上两级找到插件根目录。先读 [视频参数与素材](../../docs/video.md)，调用该目录下的 `scripts/generate_video.py`。用户只要视频时跳过护照身份、签名和照片栏目。
 
+如需跨年机场重访，使用包含往年出发和抵达记录的历史文件，仍用 `--year` 限定统计年度。生日月日可触发生日提示。只有完整出生日期和准确的飞机首次交付日才能比较机龄，不要猜测出生年份。
+
 1. 仅制作视频时默认使用[视频快速提取](references/quick-extraction.md)。全量归档和静态报告参照[完整导入](../flight-report/references/data-extraction.md)。由 Agent 准备好提示词并保存原始回复。
    - **先识别已有输入，来源不明才问是否有航班记录**（Excel / CSV / `flight-history.json` / 表格文本）。
    - **有现成记录**：先区分全量、年度和增量。增量先按下方合并流程处理，确认基准与冲突后再读取合并历史并 `--plan-only` 预检，先列出缺失的**必要数据**（如完整日期/起飞时刻/时长/里程/共享实际承运）询问处理方式（Agent 出定向提示词 / 用户补充截图 / 授权公开查询），再询问**非必要数据**是否添加（生日、封面 ID、注册号/交付日彩蛋、表定时刻具体晚到文案、全球历史机场气温 `--weather-cache`/`--online-weather`、航旅纵横年度盘点补充数据、航司标志）。增量更新按 [增量更新](../flight-report/references/incremental-update.md) 合并。

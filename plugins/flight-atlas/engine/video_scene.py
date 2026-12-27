@@ -866,13 +866,14 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         return np.ascontiguousarray(img)
 
     @lru_cache(None)
-    def story_badge(title, subtitle):
+    def story_badge(title, subtitle, compact=False):
         """Two-line compact card for aircraft reunion / roundtrip / high-priority stories."""
-        ft_main = label(title, 17, "#ffdc93", True)
+        ft_main = label(title, 17, "#ffdc93", True, stroke_width=int(portrait))
         ft_sub = label(subtitle, 13, "#dbe7f5", False) if subtitle else None
         content_w = max(ft_main.shape[1], ft_sub.shape[1] if ft_sub is not None else 0)
         w = content_w + 96
-        h = 174 if ft_sub is not None else 132
+        tighten = 14 if compact and ft_sub is not None else 0
+        h = 174 - tighten if ft_sub is not None else 132
         img = Image.new("RGBA", (w + 24, h + 24), (0, 0, 0, 0))
         g = ImageDraw.Draw(img)
         g.rounded_rectangle(
@@ -883,12 +884,18 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
             width=3,
         )
         # Small amber accent bar on left
-        g.rounded_rectangle((28, 32, 37, h - 18), radius=4, fill=(255, 206, 128, 225))
+        if portrait:
+            g.rounded_rectangle((26, 30, 40, h - 16), radius=7, fill=(255, 208, 117, 255))
+        else:
+            g.rounded_rectangle((28, 32, 37, h - 18), radius=4, fill=(255, 206, 128, 225))
         if ft_sub is not None:
             img.alpha_composite(Image.fromarray(ft_main), (54, 28))
-            img.alpha_composite(Image.fromarray(ft_sub), (54, 34 + ft_main.shape[0] + 4))
+            img.alpha_composite(Image.fromarray(ft_sub), (54, 38 + ft_main.shape[0] - tighten))
         else:
             img.alpha_composite(Image.fromarray(ft_main), (54, round((h + 14 - ft_main.shape[0]) / 2)))
+        if portrait:
+            scale = min(1.30, (2160 - 2 * 120) / img.width)
+            img = img.resize((round(img.width * scale), round(img.height * scale)), Image.Resampling.LANCZOS)
         return np.ascontiguousarray(img)
 
     def eval_spin_profile(profile, u):
@@ -1154,16 +1161,16 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
         fade_out_c = max(5, round(10 * c_s))
         opacity = ease(k / fade_in_c) * ease((length - k) / fade_out_c)
         if portrait:
-            card = story_badge(title, cue.get("subtitle") or "")
+            card = story_badge(title, cue.get("subtitle") or "", cue.get("kind") == "revisit_place")
             paste(card, 40, 297 + 8 * (1 - ease(k / fade_in_c)), opacity)
             return
         if cue.get("display_mode") == "story_reunion":
             # Left safe zone below HUD so aircraft, labels, and clocks remain clear
-            card = story_badge(title, cue.get("subtitle") or "")
+            card = story_badge(title, cue.get("subtitle") or "", cue.get("kind") == "revisit_place")
             paste(card, 38, 224 + 8 * (1 - ease(k / fade_in_c)), opacity)
             return
         if cue.get("display_mode") in ("short_badge", "story_frequent_route") and cue.get("subtitle"):
-            card = story_badge(title, cue["subtitle"])
+            card = story_badge(title, cue["subtitle"], cue.get("kind") == "revisit_place")
             paste(card, 38, 224 + 8 * (1 - ease(k / fade_in_c)), opacity)
             return
         t = min(p, th if th is not None else 0.26)
@@ -1954,7 +1961,8 @@ def make_scene(plan, lib, textures, fonts, sprites, use_gpu=False, airport_photo
                     if s_op > 0.001:
                         if pre_story.get("subtitle"):
                             tx(40, 56, pre_story["subtitle"], 16, gold, True, opacity=s_op, width=420)
-                        tx(38, 88 + 6 * (1 - s_op), pre_story["title"], 28, "#fffaf3", True, opacity=s_op, width=430)
+                        title_y = 84 if pre_story.get("kind") == "revisit_place" else 88
+                        tx(38, title_y + 6 * (1 - s_op), pre_story["title"], 28, "#fffaf3", True, opacity=s_op, width=430)
                 else:
                     draw_segment_hud(
                         i,

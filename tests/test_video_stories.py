@@ -406,3 +406,32 @@ def test_v4_revisit_intermediate_departures_demoted_and_wording(tmp_path):
     assert len(rv) == 1
     assert "再次飞抵深圳" in rv[0]["title"]
     assert "抵达 " not in rv[0]["title"]
+
+@pytest.mark.parametrize("older", [False, True])
+def test_revisit_or_older_plane_supersedes_tenth_segment(tmp_path, older):
+    records = [
+        _rec(date=f"2026-02-{i:02}", flight=f"DM{i}") for i in range(1, 10)
+    ]
+    if not older:
+        records.extend([
+            _rec(date="2024-08-08", departure="WUX", arrival="HKG"),
+            _rec(date="2024-08-10", departure="HKG", arrival="FOC"),
+            _rec(date="2027-01-01", departure="HKG", arrival="PEK"),
+        ])
+    records.append(_rec(date="2026-07-19", departure="HKG", arrival="PEK",
+                        delivery="1991-01-10" if older else None))
+    audit = plan(_args(tmp_path, records, "--birthday", "1999-01-01"))["audit"]
+    titles = [ev["title"] for ev in audit["events"] if ev["segment"] == 10]
+    assert audit["flights"] == 10
+    assert ("这架飞机比我还大！👴" if older else "时隔 708 天，再访香港") in titles
+    assert not any("第 10 次飞行" in t for t in titles)
+
+
+def test_recent_departure_resets_revisit_clock(tmp_path):
+    records = [
+        _rec(date="2025-01-01", departure="PEK", arrival="HKG"),
+        _rec(date="2025-12-20", departure="HKG", arrival="SHA"),
+        _rec(date="2026-01-01", departure="SZX", arrival="HKG"),
+    ]
+    audit = plan(_args(tmp_path, records))["audit"]
+    assert not any(s["kind"] == "revisit_place" for s in audit["stories"]["selected"])

@@ -24,7 +24,7 @@ ROUNDTRIP_MAX_HOURS = 48.0
 FLIGHT_REUNION_MIN_DAYS = 90
 FLIGHT_REUNION_MAX_FREQ = 3
 REVISIT_MIN_DAYS = 180
-REVISIT_MAX_ANNUAL_ARRIVALS = 2
+REVISIT_MAX_PER_DIRECTION = 2
 CONTINUOUS_MIN_LEGS = 3
 CONTINUOUS_MAX_LAYOVER_HOURS = 12.0
 CONTINUOUS_MAX_TOTAL_HOURS = 48.0
@@ -56,7 +56,7 @@ PRIORITY_ORDER = {
     "same_aircraft_roundtrip": 20,
     "aircraft_reunion": 20,
     "flight_reunion": 24,
-    "revisit_place": 24,
+    "revisit_place": 26,
     "continuous_journey": 23,
     "frequent_route": 26,
     "history_milestone": 22,
@@ -620,89 +620,50 @@ def _collect_story_candidates(rows, history_index, history_complete, year, birth
                 )
         flight_seen[(fn, sites)].append(i)
 
-    # ── B2: Revisit rare exact arrival site (>= 180 days) ────────────────────
-    arr_seen = defaultdict(list)
+    # B2. Measure from the last recorded visit, including departures.
+    last_visit = {}
     for h in history_index or ():
-        arr_site = h.get("b_site") or h.get("b")
-        if arr_site and _parse_date(h.get("date")):
-            arr_seen[arr_site].append((h["date"], None, True))
-    site_total_appearances = Counter()
-    for r in rows:
-        rs = _route_sites(r)
-        site_total_appearances[rs[0]] += 1
-        site_total_appearances[rs[1]] += 1
-
+        for key, day in (("a", h.get("date")), ("b", h.get("arrival_date") or h.get("date"))):
+            site = h.get(key + "_site") or h.get(key)
+            when = _parse_date(day)
+            if site and when and when.year < year and (site not in last_visit or when > last_visit[site][0]):
+                last_visit[site] = (when, None, key)
     for i, r in enumerate(rows):
-        site = _route_sites(r)[1]
-        cur_city = CITIES.get(r["b"], r["b"])
-        cur_d = _parse_date(r["date"])
-        prevs = [item for item in arr_seen[site] if _parse_date(item[0]) and _parse_date(item[0]) < cur_d]
-        if prevs and arr_site_counts[site] <= REVISIT_MAX_ANNUAL_ARRIVALS:
-            prev_date, prev_idx, cross_yr = max(prevs, key=lambda x: x[0])
-            gap_days = (cur_d - _parse_date(prev_date)).days
-            if gap_days >= REVISIT_MIN_DAYS:
-                place = _place_short(r, 1)
-                mid_dep_count = 0
-                mid_same_city_count = 0
-                if prev_idx is not None:
-                    for k in range(prev_idx + 1, i):
-                        ks = _route_sites(rows[k])
-                        if ks[0] == site:
-                            mid_dep_count += 1
-                        if (ks[0] != site and CITIES.get(rows[k]["a"], rows[k]["a"]) == cur_city) or (
-                            ks[1] != site and CITIES.get(rows[k]["b"], rows[k]["b"]) == cur_city
-                        ):
-                            mid_same_city_count += 1
-                total_app = site_total_appearances[site]
-                # Penalize airports frequently used in between so revisit stories stay meaningful
-                if mid_dep_count >= 2 or total_app >= 4:
-                    rarity = 5
-                elif mid_dep_count == 1 or mid_same_city_count > 0:
-                    rarity = 15
-                else:
-                    rarity = 30
-                year_ep = 10 if (prev_idx == 0 or i == n - 1) else 0
-                score, bd = _score_dict(
-                    rarity=rarity,
-                    time_relation=25,
-                    year_endpoints=year_ep,
-                    link_strength=15,
-                    map_readability=5 if cross_yr else 10,
-                )
-                candidates.append(
-                    _make_candidate(
-                        f"B:revisit_place:{i + 1}:{site}",
-                        "revisit_place",
-                        "B",
-                        "story",
-                        i,
-                        rows,
-                        f"时隔 {gap_days} 天，再次飞抵{place}",
-                        f"上次飞抵 {prev_date}",
-                        related_indices=[i] if cross_yr or prev_idx is None else [prev_idx, i],
-                        trigger_phase="landing",
-                        evidence={
-                            "site": site,
-                            "gap_days": gap_days,
-                            "prev_date": prev_date,
-                            "cross_year": cross_yr,
-                            "mid_dep_count": mid_dep_count,
-                            "mid_same_city_count": mid_same_city_count,
-                            "site_total_appearances": total_app,
-                        },
-                        score=score,
-                        score_breakdown=bd,
-                        suggested_frames=RELIGHT_STORY_DEFAULT_FRAMES,
-                        display_mode="story_route_relight",
-                        map_highlight=(
-                            {"mode": "none"}
-                            if cross_yr or prev_idx is None
-                            else {"mode": "relight_route", "target_segment": prev_idx, "shared_site": site}
-                        ),
-                        cross_year=cross_yr,
-                    )
-                )
-        arr_seen[site].append((r["date"], i, False))
+        for idx, site in enumerate(_route_sites(r)):
+            day = _parse_date((r.get("arrival_date") if idx else None) or r["date"])
+            prior = last_visit.get(site)
+            if not day or (prior and day < prior[0]):
+                continue
+            last_visit[site] = (day, i, "b" if idx else "a")
+            if not prior:
+                continue
+            prev_day, prev_idx, prev_key = prior
+            gap = (day - prev_day).days
+            total = dep_site_counts[site] + arr_site_counts[site]
+            if (
+                gap < REVISIT_MIN_DAYS
+                or total >= 4
+                or max(dep_site_counts[site], arr_site_counts[site]) > REVISIT_MAX_PER_DIRECTION
+            ):
+                continue
+            cross = prev_idx is None
+            place = _place_short(r, idx)
+            action = f"再次飞抵{place}" if idx and prev_key == "b" else f"再访{place}"
+            score, bd = _score_dict(rarity=30, time_relation=25, link_strength=15, map_readability=5)
+            candidates.append(_make_candidate(
+                f"B:revisit_place:{i + 1}:{site}", "revisit_place", "B", "story", i, rows,
+                f"时隔 {gap} 天，{action}", f"上次到访 {prev_day}",
+                related_indices=[i] if cross else [prev_idx, i],
+                trigger_phase="landing" if idx else ("pre_takeoff" if i else "in_flight"),
+                evidence={"site": site, "gap_days": gap, "prev_date": str(prev_day),
+                          "cross_year": cross, "site_total_appearances": total,
+                          "endpoint": "arrival" if idx else "departure"},
+                score=score, score_breakdown=bd, cross_year=cross,
+                suggested_frames=60 if cross or not idx else RELIGHT_STORY_DEFAULT_FRAMES,
+                display_mode="short_badge" if cross or not idx else "story_route_relight",
+                map_highlight={"mode": "none"} if cross or not idx else
+                    {"mode": "relight_route", "target_segment": prev_idx, "shared_site": site},
+            ))
 
     # ── B3: Frequent undirected route milestone (5, 10, 20, ...) ─────────────
     undir_counts = Counter()
@@ -1164,6 +1125,8 @@ def select_plan_events(
             0 if c["group"] == "A" else 1,
             -c["score"],
             -c["evidence_completeness"],
+            -c["evidence"]["gap_days"] if c["kind"] == "revisit_place" else 0,
+            c["kind"] == "revisit_place" and c["evidence"]["endpoint"] == "departure",
             c["suggested_frames"],
             c["segment_index"],
             c["id"],

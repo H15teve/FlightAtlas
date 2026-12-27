@@ -1632,8 +1632,8 @@ def special_events(r, ap, birth, *, concrete_delay=True):
             notes.append("崭新出厂")
             structured.append({"kind": "aircraft_new", "title": "崭新出厂"})
         if birth and len(birth) == 10 and delivery < birth <= r["date"]:
-            notes.append("飞行博物馆")
-            structured.append({"kind": "aircraft_museum", "title": "飞行博物馆"})
+            notes.append("这架飞机比我还大！👴")
+            structured.append({"kind": "aircraft_museum", "title": "这架飞机比我还大！👴"})
     delay, verifiable = arrival_delay_detail(r, ap)
     if delay is not None and delay >= 60:
         dtitle = f"晚到 {delay} 分钟" if concrete_delay and verifiable else "超绝大延误"
@@ -1944,6 +1944,12 @@ def plan(args):
             hist_reg_cat, hist_aliases = catalog(c)
         except Exception:
             hist_reg_cat, hist_aliases = {}, {}
+        def historical_site(code, day):
+            for event in calendar["events"]:
+                if event["iata"] == code and (day >= event["date"]) == (event["kind"] == "open"):
+                    return code + "-" + event["kind"]
+            return code
+
         for hr in other_year_rows:
             hday = hr.get("date") or ""
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", hday):
@@ -1960,13 +1966,17 @@ def plan(args):
                 h_km = int(round(float(hr.get("distance") or 0)))
             except (ValueError, TypeError):
                 h_km = 0
+            arrival_day = hr.get("arrival_date") or hday
+
             history_index.append(
                 {
                     "date": hday,
                     "flight": str(hr.get("flight") or "").strip().upper(),
                     "a": ha,
                     "b": hb,
-                    "b_site": hb,
+                    "arrival_date": arrival_day,
+                    "a_site": historical_site(ha, hday),
+                    "b_site": historical_site(hb, arrival_day),
                     "registration": h_reg,
                     "msn": h_msn,
                     "model": hr.get("model") or "未记录",

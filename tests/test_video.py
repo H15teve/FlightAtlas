@@ -226,7 +226,7 @@ def test_aircraft_and_delay(tmp_path):
         record(delivery="2025-01-22", flight="DEMO3", arrival_time="00:30", scheduled_arrival="23:25"),
     ]
     a = plan(history(tmp_path, records, "--birthday", "2000-02-28"))
-    assert [r["special"] for r in a["rows"]] == [["崭新出厂", "晚到 60 分钟"], ["飞行博物馆"], ["超绝大延误"]]
+    assert [r["special"] for r in a["rows"]] == [["崭新出厂", "晚到 60 分钟"], ["这架飞机比我还大！👴"], ["超绝大延误"]]
     assert a["rows"][0]["arrival_delay_verifiable"] is True
     assert a["rows"][2]["arrival_delay_verifiable"] is False
     assert "2000-02-28" not in json.dumps(a["audit"])

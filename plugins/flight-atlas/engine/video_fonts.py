@@ -33,7 +33,7 @@ def face(name, size, weight=700):
 
 
 # Event symbols are part of the artwork. System CJK fonts often lack these glyphs.
-EVENT_ICONS = "👋🛫🎂"
+EVENT_ICONS = "👋🛫🎂👴"
 
 
 @lru_cache(None)
@@ -54,6 +54,16 @@ def event_icon(symbol, size):
         g.polygon([(6,43),(16,38),(29,44),(45,34),(18,15),(28,10),(63,24),
                    (82,13),(93,13),(94,20),(86,27),(31,57),(20,57)], fill=gold)
         g.line((8, 79, 92, 79), fill=cream, width=6)
+    elif symbol == "👴":
+        hair, ink = "#f3f3ed", "#583d27"
+        g.ellipse((5, 12, 95, 82), fill=hair)
+        g.ellipse((2, 48, 98, 72), fill=gold)
+        g.ellipse((14, 6, 86, 94), fill=gold)
+        for x in (34, 66):
+            g.arc((x-11, 35, x+11, 51), 195, 345, fill=hair, width=6)
+            g.ellipse((x-4, 49, x+4, 59), fill=ink)
+        g.arc((36, 57, 64, 79), 20, 160, fill=ink, width=4)
+        g.arc((32, 15, 68, 28), 35, 145, fill="#d9954c", width=3)
     elif symbol == "🎂":
         for x in (27, 50, 73):
             g.line((x, 29, x, 49), fill=cream, width=7)
@@ -94,7 +104,7 @@ def make_label(fonts, year):
         return "Bold" if b else "Regular"
 
     @lru_cache(1024)
-    def render(s, n, c, b, outline=False, shadow=True):
+    def render(s, n, c, b, outline=False, shadow=True, *, stroke_width=0):
         fam = pick(s, n, b)
         sz = n * 6
         chunks = []
@@ -132,7 +142,7 @@ def make_label(fonts, year):
             if ft is None:
                 fg.alpha_composite(event_icon(p, bb[2]), (round(pos[0]), pos[1] + bb[1]))
             else:
-                d.text(pos, p, c, ft, anchor="ls")
+                d.text(pos, p, c, ft, anchor="ls", stroke_width=stroke_width, stroke_fill=c)
         if shadow:
             sh = Image.new("RGBA", fg.size, (3, 9, 18, 0))
             alpha = Image.new("L", fg.size)
